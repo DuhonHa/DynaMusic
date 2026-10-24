@@ -1,5 +1,4 @@
 module com.duhonha.dynamicMusic {
-    // java.net.http: download of the managed yt-dlp binary
     requires java.net.http;
 
     // Dependencias de JavaFX
