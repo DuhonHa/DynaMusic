@@ -28,6 +28,9 @@ module com.duhonha.dynamicMusic {
     // Reflective access para inyección FXML (@FXML) en el controlador
     opens com.duhonha.dynamicMusic.Controller to javafx.fxml;
 
+    // Reflective access para cargar componentes propios (fx:root) desde FXML
+    opens com.duhonha.dynamicMusic.component to javafx.fxml;
+
     // Reflective access para Gson sobre el POJO de configuración de sesión
     opens com.duhonha.dynamicMusic.config to com.google.gson;
 
