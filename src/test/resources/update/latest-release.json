@@ -1,25 +1,25 @@
 {
-  "url": "https://api.github.com/repos/DuhonHa/DynamicMusic/releases/1",
+  "url": "https://api.github.com/repos/DuhonHa/DynaMusic/releases/1",
   "tag_name": "v1.4.2",
-  "name": "DynamicMusic 1.4.2",
+  "name": "DynaMusic 1.4.2",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "DynamicMusic-Setup-1.4.2.exe.sha256",
-      "browser_download_url": "https://github.com/DuhonHa/DynamicMusic/releases/download/v1.4.2/DynamicMusic-Setup-1.4.2.exe.sha256"
+      "name": "DynaMusic-Setup-1.4.2.exe.sha256",
+      "browser_download_url": "https://github.com/DuhonHa/DynaMusic/releases/download/v1.4.2/DynaMusic-Setup-1.4.2.exe.sha256"
     },
     {
-      "name": "DynamicMusic-Setup-1.4.2.exe.sha256.sig",
-      "browser_download_url": "https://github.com/DuhonHa/DynamicMusic/releases/download/v1.4.2/DynamicMusic-Setup-1.4.2.exe.sha256.sig"
+      "name": "DynaMusic-Setup-1.4.2.exe.sha256.sig",
+      "browser_download_url": "https://github.com/DuhonHa/DynaMusic/releases/download/v1.4.2/DynaMusic-Setup-1.4.2.exe.sha256.sig"
     },
     {
       "name": "Source.zip",
-      "browser_download_url": "https://github.com/DuhonHa/DynamicMusic/releases/download/v1.4.2/Source.zip"
+      "browser_download_url": "https://github.com/DuhonHa/DynaMusic/releases/download/v1.4.2/Source.zip"
     },
     {
-      "name": "DynamicMusic-Setup-1.4.2.exe",
-      "browser_download_url": "https://github.com/DuhonHa/DynamicMusic/releases/download/v1.4.2/DynamicMusic-Setup-1.4.2.exe"
+      "name": "DynaMusic-Setup-1.4.2.exe",
+      "browser_download_url": "https://github.com/DuhonHa/DynaMusic/releases/download/v1.4.2/DynaMusic-Setup-1.4.2.exe"
     }
   ]
 }
