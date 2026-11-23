@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.model.AuraSlot;
 import com.duhonha.dynamusic.model.BackgroundConfig;
 import com.duhonha.dynamusic.model.BackgroundTarget;
@@ -7,14 +8,23 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 import java.io.File;
 
 final class MoodBackgroundMenu {
 
-    private final PlayerHost host;
+    interface Host {
+        SessionConfig session();
 
-    MoodBackgroundMenu(PlayerHost host) {
+        Window window();
+
+        void slotBackgroundEdited();
+    }
+
+    private final Host host;
+
+    MoodBackgroundMenu(Host host) {
         this.host = host;
     }
 
