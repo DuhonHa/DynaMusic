@@ -10,9 +10,11 @@ import com.duhonha.dynamusic.model.RepeatMode;
 import com.duhonha.dynamusic.model.Playlist;
 import com.duhonha.dynamusic.model.PlaylistItem;
 import com.duhonha.dynamusic.model.Scene;
+import com.duhonha.dynamusic.service.AppShutdown;
 import com.duhonha.dynamusic.service.MusicService;
 import com.duhonha.dynamusic.service.PlaylistManager;
 import com.duhonha.dynamusic.service.UpdateManager;
+import com.duhonha.dynamusic.service.playback.PlaybackShutdown;
 import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
@@ -85,6 +87,10 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private boolean applyingSession = false;
 
     private final PauseTransition saveDebounce = new PauseTransition(Duration.millis(400));
+    private final AppShutdown appShutdown = new AppShutdown(List.of(
+            new PlaybackShutdown(musicService::playersForShutdown)::run,
+            () -> { if (saveDebounce.getStatus() == Animation.Status.RUNNING) manager.save(sessionConfig); },
+            () -> UpdateManager.get().launchPendingInstaller(), AppShutdown::exit));
 
     private final MoodTrackLoader trackLoader = new MoodTrackLoader(
             musicService, sessionConfig, () -> manager.save(sessionConfig),
@@ -556,13 +562,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override
     public void shutdownApp() {
         if (sceneEditor != null) sceneEditor.dispose();
-        if (saveDebounce.getStatus() == Animation.Status.RUNNING) {
-            saveDebounce.stop();
-            manager.save(sessionConfig);
-        }
-        UpdateManager.get().launchPendingInstaller();
-        Platform.exit();
-        System.exit(0);
+        appShutdown.run();
     }
 
     @FXML
