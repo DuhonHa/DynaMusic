@@ -1,5 +1,7 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.library.NameNormalizer;
+
 final class LibraryFilter {
 
     static final LibraryFilter NONE = new LibraryFilter("");

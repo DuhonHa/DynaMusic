@@ -1,4 +1,4 @@
-package com.duhonha.dynamusic.controller;
+package com.duhonha.dynamusic.library;
 
 import org.junit.jupiter.api.Test;
 
