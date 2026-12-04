@@ -2,16 +2,25 @@
 
 # DynaMusic
 
-Reproductor de música y ambientación para sesiones de rol de mesa. Cada **escena** tiene cuatro moods (PAUSED, NORMAL, RAGED, ADVANTAGE) con su track, un fondo de imagen o video y un **aura** visual que reacciona a la música. Durante la partida cambiás de mood con el teclado y todo acompaña el momento.
+Reproductor de música con dos modos. **Listen** es un reproductor para el día a día, pensado para FLAC en alta resolución. **Session** es para sesiones de rol de mesa: cada **escena** tiene cuatro moods (PAUSED, NORMAL, RAGED, ADVANTAGE) con su track, un fondo de imagen o video y un **aura** visual que reacciona a la música. Durante la partida cambiás de mood con el teclado y todo acompaña el momento.
 
 Proyecto personal, sin fines comerciales.
 
-![Ventana principal: barra de escenas, biblioteca, tarjetas de mood y franja Live aura](docs/screenshot-main.png)
+![Modo Listen: biblioteca por carpetas, álbumes o artistas, playlists y la barra de reproducción con la calidad del archivo](docs/screenshot-listen.png)
+
+![Modo Session: escena, biblioteca, tarjetas de mood y franja Live aura](docs/screenshot-main.png)
+
+![Editor de escena: track, preset, colores, capas, niveles y fondo por mood](docs/screenshot-scene-editor.png)
+
+![Playlists con título, artista y álbum de cada tema](docs/screenshot-playlists.png)
 
 ![Ventana de ambiance con el aura Fire: viñeta, brasas en los costados y brillo de borde sobre un fondo de ejemplo](docs/screenshot-ambiance.png)
 
 ## Qué hace
 
+- **Modos Listen y Session**: se cambian desde el encabezado y la app recuerda el último.
+- **Biblioteca** por carpetas, álbumes o artistas, con búsqueda que ignora acentos.
+- **Audio en alta resolución**: FLAC y WAV por WASAPI compartido, o exclusivo para salida bit-perfect. Sigue el cambio de salida de Windows.
 - **Escenas** con un track por mood, fondo (imagen o video) y un aura por mood.
 - **Aura reactiva** que sigue el bombo, el redoblante y la melodía, sin tapar el centro de la pantalla.
 - **Ventana de ambiance** para mostrar en otro monitor.
@@ -20,7 +29,7 @@ Proyecto personal, sin fines comerciales.
 
 ## Instalar
 
-Bajá `DynaMusic-Setup-X.Y.Z.exe` desde [Releases](https://github.com/MarianoCarrizo/DynaMusic/releases) y seguí el instalador. Trae todo lo necesario (Java y ffmpeg), no pide administrador y se actualiza solo: cuando hay una versión nueva aparece un aviso para instalarla ahora o al cerrar.
+Bajá `DynaMusic-Setup-X.Y.Z.exe` desde [Releases](https://github.com/MarianoCarrizo/DynaMusic/releases) y seguí el instalador. Trae todo lo necesario (Java y ffmpeg), no pide administrador y se actualiza solo: cuando hay una versión nueva aparece un aviso para instalarla ahora, al cerrar, más tarde o saltear esa versión.
 
 Opcional: **Node.js** o **Deno** mejoran la descarga desde YouTube.
 
