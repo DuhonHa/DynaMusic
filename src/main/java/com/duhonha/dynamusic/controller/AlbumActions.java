@@ -1,0 +1,10 @@
+package com.duhonha.dynamusic.controller;
+
+import com.duhonha.dynamusic.library.Album;
+
+interface AlbumActions {
+
+    void open(Album album);
+
+    void play(Album album, int start);
+}

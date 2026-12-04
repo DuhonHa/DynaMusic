@@ -2,6 +2,7 @@ package com.duhonha.dynamusic.config;
 
 import com.duhonha.dynamusic.audio.cache.CacheLimit;
 import com.duhonha.dynamusic.enums.TrackType;
+import com.duhonha.dynamusic.model.AppMode;
 import com.duhonha.dynamusic.model.BackgroundConfig;
 import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.Playlist;
@@ -48,6 +49,8 @@ public class SessionConfig {
     // Last folder opened with "Open Folder" — null if never used
     private String lastFolderPath;
 
+    private String libraryRoot;
+
     // Lista de playlists del usuario (nueva — aditiva; null en sesiones antiguas)
     private List<Playlist> playlists;
 
@@ -78,11 +81,14 @@ public class SessionConfig {
     private Boolean exclusiveOutput;
     private String skippedUpdateVersion;
 
+    private String appMode;
+
     public SessionConfig() {}
 
     public static SessionConfig firstRun() {
         SessionConfig fresh = new SessionConfig();
         fresh.ambianceIntroduced = Boolean.FALSE;
+        fresh.appMode = AppMode.LISTEN.storedName();
         return fresh;
     }
 
@@ -129,6 +135,18 @@ public class SessionConfig {
     public void adoptStreamingEngineFrom(SessionConfig other) {
         streamingEngine = other.streamingEngine;
         exclusiveOutput = other.exclusiveOutput;
+    }
+
+    public AppMode getAppMode() {
+        return AppMode.fromStored(appMode);
+    }
+
+    public void setAppMode(AppMode mode) {
+        appMode = mode == null ? null : mode.storedName();
+    }
+
+    public void adoptAppModeFrom(SessionConfig other) {
+        appMode = other.appMode;
     }
 
     public String getSkippedUpdateVersion() {
@@ -326,6 +344,9 @@ public class SessionConfig {
 
     public String getLastFolderPath() { return lastFolderPath; }
     public void setLastFolderPath(String path) { this.lastFolderPath = path; }
+
+    public String getLibraryRoot() { return libraryRoot; }
+    public void setLibraryRoot(String path) { this.libraryRoot = path; }
 
     // --- Playlists ---
 
