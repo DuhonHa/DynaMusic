@@ -1,26 +1,42 @@
 package com.marianocarrizo.dynamusic.service;
 
+import com.marianocarrizo.dynamusic.audio.AudioFormat;
+import com.marianocarrizo.dynamusic.audio.AudioServices;
+import com.marianocarrizo.dynamusic.audio.TrackQualityStore;
+import com.marianocarrizo.dynamusic.audio.UnplayableAudioException;
+import com.marianocarrizo.dynamusic.audio.stream.DefaultOutputDevice;
+import com.marianocarrizo.dynamusic.audio.stream.OutputDeviceWatcher;
+import com.marianocarrizo.dynamusic.audio.stream.OutputStatus;
+import com.marianocarrizo.dynamusic.audio.wasapi.NativeDefaultOutputDevice;
+import com.marianocarrizo.dynamusic.config.SessionConfigManager;
 import com.marianocarrizo.dynamusic.enums.TrackType;
-import com.marianocarrizo.dynamusic.utils.ConversorUtils;
+import com.marianocarrizo.dynamusic.model.NowPlayingSource;
+import com.marianocarrizo.dynamusic.service.playback.Playback;
+import com.marianocarrizo.dynamusic.service.playback.PlaybackPlan;
+import com.marianocarrizo.dynamusic.service.playback.PlaybackRouter;
+import com.marianocarrizo.dynamusic.service.playback.PlaybackStatus;
+import com.marianocarrizo.dynamusic.service.playback.PlaybackUse;
+import com.marianocarrizo.dynamusic.service.playback.ResumePoint;
+import com.marianocarrizo.dynamusic.tags.TrackTagStore;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyStringProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import javafx.scene.media.Media;
-import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
 
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 
 public class MusicService {
@@ -31,9 +47,19 @@ public class MusicService {
 
     /** Modo de reproducción activo. Solo un modo emite audio a la vez. */
     public enum PlaybackMode {
-        MOOD,
-        PLAYLIST,
-        ON_DEMAND
+        MOOD(NowPlayingSource.MOOD),
+        PLAYLIST(NowPlayingSource.PLAYLIST),
+        ON_DEMAND(NowPlayingSource.ON_DEMAND);
+
+        private final NowPlayingSource source;
+
+        PlaybackMode(NowPlayingSource source) {
+            this.source = source;
+        }
+
+        public NowPlayingSource source() {
+            return source;
+        }
     }
 
     // =========================================================================
@@ -41,10 +67,10 @@ public class MusicService {
     // =========================================================================
 
     // Mapa principal de reproductores por estado de ánimo
-    private final Map<TrackType, MediaPlayer> players;
+    private final Map<TrackType, Playback> players;
 
     // Nombres de archivo por tipo, para actualizar el label "ahora sonando"
-    private final Map<TrackType, String> trackNames;
+    private final Map<TrackType, File> trackFiles;
 
     // Volumen RMS calculado por pista — necesario para restaurar al hacer fade-in
     private final Map<TrackType, Double> trackGains;
@@ -57,27 +83,43 @@ public class MusicService {
     private TrackType currentTrack;
     private boolean loopEnabled;
     private boolean previewLoopEnabled;
-    private BiConsumer<Duration, Duration> progressListener;
-    private BiConsumer<Duration, Duration> previewProgressListener;
+    private BiConsumer<Duration, Duration> activeProgressListener = (current, total) -> { };
+    private Runnable onPlaybackChanged = () -> { };
+    private Runnable onOutputChanged = () -> { };
+    private Playback fadingOutPlayer;
+    private File previewFile;
+    private File playlistFile;
+    private File onDemandFile;
+    private String onDemandTitle;
 
     // Reproductor dedicado a preescucha — nunca entra al mapa 'players'
-    private MediaPlayer previewPlayer;
-
-    // Propiedad reactiva con el nombre de la pista actualmente sonando
-    private final StringProperty nowPlaying = new SimpleStringProperty("—");
+    private Playback previewPlayer;
+    private final AudioFocus audioFocus =
+            new AudioFocus(() -> previewPlayer != null, this::pausePreviewPlayer, this::pauseModePlayers);
 
     // Amplitud de audio: escrita en el hilo del callback del espectro, leída por la UI
     private final AudioAnalyzer audioAnalyzer = new AudioAnalyzer();
 
-    /**
-     * Executor de un único hilo para la preparación de audio.
-     * Se usa para conversión FLAC + cálculo RMS fuera del hilo FX.
-     */
-    private final ExecutorService audioPrep = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "audio-prep");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final String DEFAULT_FAILURE_MESSAGE = "This file could not be played.";
+    private static final int MAX_CONSECUTIVE_PLAYLIST_FAILURES = 5;
+
+    private final TrackTagStore tags = new TrackTagStore(AudioFormat::tagFormatOf, Platform::runLater);
+    private final TrackQualityStore quality = new TrackQualityStore(Platform::runLater);
+    private final AudioServices audio;
+    private final PlaybackRouter engines;
+    private volatile boolean streamingEnabled;
+    private volatile boolean exclusiveEnabled;
+    private final PendingLoads pending = new PendingLoads(System::currentTimeMillis);
+    private final PauseTransition expiryRefresh = new PauseTransition(
+            Duration.millis(PendingLoads.LOADING_TIMEOUT_MILLIS + PendingLoads.EXPIRY_REFRESH_MARGIN_MILLIS));
+    private final Map<Playback, File> heldFiles = new IdentityHashMap<>();
+    private int playlistPendingTicket = PendingLoads.NO_TICKET;
+    private int consecutivePlaylistFailures;
+    private CompletableFuture<PlaybackPlan> playlistPrep = CompletableFuture.completedFuture(null);
+    private int prefetchTicket;
+    private static final double OUTPUT_SWITCH_DEBOUNCE_MILLIS = 150;
+    private final PauseTransition outputSwitch = new PauseTransition(Duration.millis(OUTPUT_SWITCH_DEBOUNCE_MILLIS));
+    private final OutputDeviceWatcher deviceWatcher;
 
     // =========================================================================
     // T-07: Campos del modo playlist
@@ -87,7 +129,7 @@ public class MusicService {
     private PlaybackMode mode = PlaybackMode.MOOD;
 
     // Reproductor único del modo playlist — un solo MediaPlayer activo a la vez
-    private MediaPlayer playlistPlayer = null;
+    private Playback playlistPlayer = null;
 
     // Ganancia RMS de la pista actual del playlist (para restaurar después del fade)
     private double playlistGain = 1.0;
@@ -98,33 +140,62 @@ public class MusicService {
     // Ganancia RMS raw de la preescucha activa (necesaria para live-reapply del volumen maestro)
     private double previewGain = 1.0;
 
-    private MediaPlayer onDemandPlayer = null;
+    private Playback onDemandPlayer = null;
     private double onDemandGain = 1.0;
     private boolean onDemandLoop = false;
     private int onDemandSeq = 0;
-    private BiConsumer<Duration, Duration> onDemandProgressListener = null;
-    private Runnable onDemandStateListener = null;
+    private final LoadSequence playlistLoads = new LoadSequence();
 
     // Callback que el controlador suministra para avanzar al siguiente track
     private Runnable onPlaylistEnd = null;
-
-    // Listener de progreso para el panel de progreso del playlist
-    private BiConsumer<Duration, Duration> playlistProgressListener = null;
+    private Runnable onPlaylistTrackFailed = null;
 
     // =========================================================================
     // Constructor
     // =========================================================================
 
     public MusicService() {
+        this(AudioServices.standard(() -> new SessionConfigManager().readSavedCacheLimit()));
+    }
+
+    public MusicService(AudioServices audio) {
+        this(audio, NativeDefaultOutputDevice.system());
+    }
+
+    MusicService(AudioServices audio, DefaultOutputDevice outputDevice) {
+        this.audio = audio;
+        this.deviceWatcher = OutputDeviceWatcher.every(outputDevice,
+                () -> Platform.runLater(this::scheduleOutputSwitch));
+        this.engines = PlaybackRouter.standard(audio.prep(), () -> streamingEnabled, () -> exclusiveEnabled,
+                Platform::runLater);
         this.players = new HashMap<>();
-        this.trackNames = new EnumMap<>(TrackType.class);
+        this.trackFiles = new EnumMap<>(TrackType.class);
         this.trackGains = new EnumMap<>(TrackType.class);
         this.currentTrack = null;
         this.loopEnabled = false;
         this.previewLoopEnabled = false;
-        this.progressListener = null;
-        this.previewProgressListener = null;
         this.previewPlayer = null;
+        tags.onLoaded(this::notifyPlaybackChanged);
+        expiryRefresh.setOnFinished(event -> notifyPlaybackChanged());
+        outputSwitch.setOnFinished(event -> reopenActiveListen());
+        deviceWatcher.start();
+    }
+
+    public void stopOutputWatch() {
+        deviceWatcher.stop();
+    }
+
+    public TrackTagStore tags() {
+        return tags;
+    }
+
+    public TrackQualityStore quality() {
+        return quality;
+    }
+
+    private void requestMetadata(File file) {
+        tags.request(file);
+        quality.request(file);
     }
 
     // =========================================================================
@@ -165,8 +236,179 @@ public class MusicService {
     // Propiedad nowPlaying + amplitud
     // =========================================================================
 
-    public ReadOnlyStringProperty nowPlayingProperty() {
-        return nowPlaying;
+    public void setOnPlaybackChanged(Runnable listener) {
+        onPlaybackChanged = listener == null ? () -> { } : listener;
+    }
+
+    public void setOnOutputChanged(Runnable listener) {
+        onOutputChanged = listener == null ? () -> { } : listener;
+    }
+
+    public OutputStatus activeOutput() {
+        Playback active = activePlayer();
+        return active == null ? OutputStatus.NONE : active.outputProperty().get();
+    }
+
+    public void setActiveProgressListener(BiConsumer<Duration, Duration> listener) {
+        activeProgressListener = listener == null ? (current, total) -> { } : listener;
+    }
+
+    public void reportActiveProgress() {
+        reportProgress(activePlayer());
+    }
+
+    public NowPlayingSource activeSource() {
+        return audioFocus.previewSoundedLast() ? NowPlayingSource.PREVIEW : mode.source();
+    }
+
+    public boolean hasPlaylistTrack() {
+        return playlistFile != null;
+    }
+
+    public PlaybackState playbackState() {
+        return new PlaybackState(mode, audioFocus.previewSoundedLast(), currentTrack,
+                previewSounding(), moodSounding(), playlistSounding(), onDemandSounding(),
+                pending.current(tags::peek));
+    }
+
+    private SoundingTrack previewSounding() {
+        if (previewPlayer == null || previewFile == null) return SoundingTrack.ABSENT;
+        return SoundingTrack.of(previewFile, tags.peek(previewFile), isPreviewPlaying());
+    }
+
+    private SoundingTrack moodSounding() {
+        File file = currentTrack == null || !players.containsKey(currentTrack) ? null : trackFiles.get(currentTrack);
+        return file == null ? SoundingTrack.ABSENT : SoundingTrack.of(file, tags.peek(file), isPlaying());
+    }
+
+    private SoundingTrack playlistSounding() {
+        return playlistFile == null ? SoundingTrack.ABSENT : SoundingTrack.of(playlistFile, tags.peek(playlistFile), isPlaylistPlaying());
+    }
+
+    private SoundingTrack onDemandSounding() {
+        if (onDemandFile == null) return SoundingTrack.ABSENT;
+        if (onDemandTitle == null) return SoundingTrack.of(onDemandFile, tags.peek(onDemandFile), isOnDemandPlaying());
+        return SoundingTrack.of(onDemandTitle, onDemandFile, tags.peek(onDemandFile), isOnDemandPlaying());
+    }
+
+    private void notifyPlaybackChanged() {
+        onPlaybackChanged.run();
+    }
+
+    private int beginPending(NowPlayingSource source, TrackType moodType, File file, String title) {
+        int ticket = pending.begin(source, moodType, file, title);
+        notifyPlaybackChanged();
+        expiryRefresh.playFromStart();
+        return ticket;
+    }
+
+    private void finishPending(int ticket) {
+        pending.finish(ticket);
+        notifyPlaybackChanged();
+    }
+
+    public void setStreamingEngineEnabled(boolean enabled) {
+        if (streamingEnabled == enabled) return;
+        streamingEnabled = enabled;
+        scheduleOutputSwitch();
+    }
+
+    public void setExclusiveOutputEnabled(boolean enabled) {
+        if (exclusiveEnabled == enabled) return;
+        exclusiveEnabled = enabled;
+        scheduleOutputSwitch();
+    }
+
+    private void scheduleOutputSwitch() {
+        if (ReopenTarget.of(activeSource()) == ReopenTarget.NONE || activePlayer() == null) return;
+        outputSwitch.playFromStart();
+    }
+
+    private void reopenActiveListen() {
+        Playback active = activePlayer();
+        if (active == null || pending.isActive()) return;
+        ResumePoint resume = ResumePoint.of(active, isSounding(active));
+        switch (ReopenTarget.of(activeSource())) {
+            case PREVIEW -> previewTrack(previewFile, resume);
+            case PLAYLIST -> reopenPlaylist(resume);
+            case ON_DEMAND -> playOnDemand(onDemandFile, onDemandTitle, null, resume);
+            case NONE -> { }
+        }
+    }
+
+    private void reopenPlaylist(ResumePoint resume) {
+        File file = playlistFile;
+        if (file == null) return;
+        cancelActiveFade();
+        releasePlaylistPlayer();
+        requestPlaylistTrack(file, resume);
+    }
+
+    private void hold(Playback player, PlaybackPlan plan) {
+        plan.held().ifPresent(playable -> {
+            audio.cache().pin(playable);
+            heldFiles.put(player, playable);
+        });
+    }
+
+    private void disposePlayer(Playback player) {
+        File held = heldFiles.remove(player);
+        if (held != null) audio.cache().unpin(held);
+        player.dispose();
+    }
+
+    public List<Playback> playersForShutdown() {
+        cancelActiveFade();
+        Set<Playback> live = Collections.newSetFromMap(new IdentityHashMap<>());
+        live.addAll(players.values());
+        for (Playback player : new Playback[] {playlistPlayer, onDemandPlayer, previewPlayer, fadingOutPlayer}) {
+            if (player != null) live.add(player);
+        }
+        return List.copyOf(live);
+    }
+
+    private void failPending(int ticket, Throwable error) {
+        if (!pending.fail(ticket, failureMessage(error))) return;
+        notifyPlaybackChanged();
+        PauseTransition hold = new PauseTransition(Duration.millis(PendingLoads.FAILURE_DISPLAY_MILLIS));
+        hold.setOnFinished(event -> notifyPlaybackChanged());
+        hold.play();
+    }
+
+    private static String failureMessage(Throwable error) {
+        Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+        return cause instanceof UnplayableAudioException ? cause.getMessage() : DEFAULT_FAILURE_MESSAGE;
+    }
+
+    private void observeStatus(Playback player) {
+        player.outputProperty().addListener((obs, oldOutput, newOutput) -> onOutputChanged.run());
+        player.statusProperty().addListener((obs, oldStatus, newStatus) -> {
+            if (newStatus != PlaybackStatus.PLAYING && player == fadingOutPlayer) fadingOutPlayer = null;
+            notifyPlaybackChanged();
+        });
+    }
+
+    private boolean isSounding(Playback player) {
+        return player != null && player != fadingOutPlayer && player.getStatus() == PlaybackStatus.PLAYING;
+    }
+
+    private Playback activePlayer() {
+        if (audioFocus.previewSoundedLast()) return previewPlayer;
+        return switch (mode) {
+            case MOOD -> currentTrack == null ? null : players.get(currentTrack);
+            case PLAYLIST -> playlistPlayer;
+            case ON_DEMAND -> onDemandPlayer;
+        };
+    }
+
+    private void emitProgress(Playback player) {
+        if (player == activePlayer()) reportProgress(player);
+    }
+
+    private void reportProgress(Playback player) {
+        if (player == null || pending.isActive()) return;
+        Duration total = player.getTotalDuration();
+        if (total != null && !total.isUnknown()) activeProgressListener.accept(player.getCurrentTime(), total);
     }
 
     public AudioFeatures getAudioFeatures() {
@@ -177,14 +419,9 @@ public class MusicService {
      * Adjunta el listener de espectro de audio a un reproductor.
      * Es seguro llamar desde cualquier hilo.
      */
-    private void attachSpectrumListener(MediaPlayer player) {
+    private void attachSpectrumListener(Playback player) {
         audioAnalyzer.reset();
-        player.setAudioSpectrumInterval(0.025);
-        player.setAudioSpectrumNumBands(AudioAnalyzer.NUM_BANDS);
-        player.setAudioSpectrumThreshold(-75);
-        player.setAudioSpectrumListener((timestamp, duration, magnitudes, phases) -> {
-            audioAnalyzer.process(magnitudes, timestamp);
-        });
+        player.attachSpectrum(audioAnalyzer);
     }
 
     // =========================================================================
@@ -212,21 +449,23 @@ public class MusicService {
             // desconectar el listener de espectro
             cancelActiveFade();
             if (currentTrack != null && players.containsKey(currentTrack)) {
-                MediaPlayer moodPlayer = players.get(currentTrack);
-                if (moodPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
+                Playback moodPlayer = players.get(currentTrack);
+                if (moodPlayer.getStatus() == PlaybackStatus.PLAYING) {
                     moodPlayer.pause();
                 }
-                moodPlayer.setAudioSpectrumListener(null);
+                moodPlayer.detachSpectrum();
             }
         } else {
             // Saliendo del modo PLAYLIST: cancelar fade, detener y liberar el reproductor
             cancelActiveFade();
             if (playlistPlayer != null) {
                 playlistPlayer.stop();
-                playlistPlayer.setAudioSpectrumListener(null); // T-16
-                playlistPlayer.dispose();
+                playlistPlayer.detachSpectrum();
+                disposePlayer(playlistPlayer);
                 playlistPlayer = null;
             }
+            playlistFile = null;
+            playlistLoads.invalidate();
         }
 
         mode = target;
@@ -238,9 +477,9 @@ public class MusicService {
             if (currentTrack != null && players.containsKey(currentTrack)) {
                 attachSpectrumListener(players.get(currentTrack));
             }
-            nowPlaying.set(currentTrack != null ? trackNames.getOrDefault(currentTrack, "—") : "—");
             // No se auto-reproduce; el controlador decide
         }
+        notifyPlaybackChanged();
         // Entrando al modo PLAYLIST: playlistPlayer ya es null; el controlador
         // llamará a playPlaylistTrack(...) cuando el usuario pulse play
     }
@@ -270,127 +509,113 @@ public class MusicService {
     public void loadTrack(TrackType type, File file, Runnable onLoaded, Runnable onFailed) {
         if (file == null || !file.exists()) return;
 
-        final String trackDisplayName = file.getName();
         final int seq = loadSeq.merge(type, 1, Integer::sum);
+        final boolean visible = mode == PlaybackMode.MOOD && type == currentTrack;
+        final int pendingTicket = visible
+                ? beginPending(NowPlayingSource.MOOD, type, file, null) : PendingLoads.NO_TICKET;
 
-        audioPrep.submit(() -> {
-            try {
-                final File finalFile;
-                if (file.getName().toLowerCase().endsWith(".flac")) {
-                    finalFile = ConversorUtils.convertFlacToWav(file);
-                } else {
-                    finalFile = file;
-                }
-
-                final double gain = ConversorUtils.calculateGainForRMS(finalFile);
-
-                Platform.runLater(() -> {
-                    if (loadSeq.getOrDefault(type, 0) != seq) return;
-                    String sourceUrl = finalFile.toURI().toString();
-                    final MediaPlayer player;
-                    try {
-                        player = new MediaPlayer(new Media(sourceUrl));
-                    } catch (RuntimeException ex) {
-                        System.err.println("No se pudo abrir la pista " + type + ": " + ex.getMessage());
-                        if (onFailed != null) onFailed.run();
-                        return;
-                    }
-
-                    player.setVolume(effectiveGain(gain));
-
-                    player.setOnError(() -> {
-                        System.err.println("Error en pista " + type + ": " + player.getError());
-                        Platform.runLater(() -> {
-                            if (players.get(type) != player && loadSeq.getOrDefault(type, 0) == seq) {
-                                player.dispose();
-                                if (onFailed != null) onFailed.run();
-                            }
-                        });
-                    });
-
-                    // T-08: el loop del mood no debe dispararse mientras estemos en modo PLAYLIST
-                    player.setOnEndOfMedia(() -> {
-                        if (mode != PlaybackMode.MOOD) return; // guard T-08
-                        if (loopEnabled) {
-                            player.seek(Duration.ZERO);
-                            player.play();
-                        }
-                    });
-
-                    player.currentTimeProperty().addListener((obs, oldVal, newVal) -> {
-                        if (progressListener != null) {
-                            Duration total = player.getTotalDuration();
-                            if (total != null && !total.isUnknown()) {
-                                progressListener.accept(newVal, total);
-                            }
-                        }
-                    });
-
-                    player.setOnReady(() -> {
-                        if (loadSeq.getOrDefault(type, 0) != seq) {
-                            player.dispose();
-                            return;
-                        }
-                        boolean resumePlayback = false;
-                        MediaPlayer replaced = players.put(type, player);
-                        if (replaced != null) {
-                            if (type == currentTrack) {
-                                cancelActiveFade();
-                                resumePlayback = replaced.getStatus() == MediaPlayer.Status.PLAYING;
-                            }
-                            replaced.setAudioSpectrumListener(null);
-                            replaced.stop();
-                            replaced.dispose();
-                        }
-                        trackNames.put(type, trackDisplayName);
-                        trackGains.put(type, gain);
-                        attachSpectrumListener(player);
-                        if (currentTrack == null) {
-                            currentTrack = type;
-                        }
-                        if (type == currentTrack && replaced != null) {
-                            nowPlaying.set(trackDisplayName);
-                            if (resumePlayback) player.play();
-                        }
-                        if (onLoaded != null) onLoaded.run();
-                        if (progressListener != null) {
-                            Platform.runLater(() -> {
-                                Duration total = player.getTotalDuration();
-                                if (total != null && !total.isUnknown()) {
-                                    progressListener.accept(Duration.ZERO, total);
-                                }
-                            });
-                        }
-                    });
-                });
-
-            } catch (Exception e) {
-                System.err.println("No se pudo cargar la pista " + type + ": " + e.getMessage());
-                e.printStackTrace();
-                if (onFailed != null) {
-                    Platform.runLater(() -> {
-                        if (loadSeq.getOrDefault(type, 0) == seq) onFailed.run();
-                    });
-                }
+        requestMetadata(file);
+        engines.plan(file, PlaybackUse.MOOD).whenComplete((plan, error) -> Platform.runLater(() -> {
+            if (loadSeq.getOrDefault(type, 0) != seq) {
+                finishPending(pendingTicket);
+                return;
             }
+            if (error != null) {
+                System.err.println("No se pudo cargar la pista " + type + ": " + error.getMessage());
+                failPending(pendingTicket, error);
+                if (onFailed != null) onFailed.run();
+                return;
+            }
+            openMoodPlayer(type, file, plan, seq, pendingTicket, onLoaded, onFailed);
+        }));
+    }
+
+    private void openMoodPlayer(TrackType type, File file, PlaybackPlan plan, int seq, int pendingTicket,
+                                Runnable onLoaded, Runnable onFailed) {
+        final double gain = plan.gain();
+        final Playback player;
+        try {
+            player = plan.open();
+        } catch (RuntimeException ex) {
+            System.err.println("No se pudo abrir la pista " + type + ": " + ex.getMessage());
+            failPending(pendingTicket, ex);
+            if (onFailed != null) onFailed.run();
+            return;
+        }
+        hold(player, plan);
+
+        player.setVolume(effectiveGain(gain));
+        observeStatus(player);
+
+        player.setOnError(() -> {
+            System.err.println("Error en pista " + type + ": " + player.getError());
+            Platform.runLater(() -> {
+                if (players.get(type) != player && loadSeq.getOrDefault(type, 0) == seq) {
+                    disposePlayer(player);
+                    failPending(pendingTicket, player.getError());
+                    if (onFailed != null) onFailed.run();
+                }
+            });
+        });
+
+        player.setOnEndOfMedia(() -> {
+            if (mode != PlaybackMode.MOOD) return;
+            if (loopEnabled) {
+                player.seek(Duration.ZERO);
+                player.play();
+            } else {
+                player.pause();
+                player.seek(Duration.ZERO);
+            }
+        });
+
+        player.currentTimeProperty().addListener((obs, oldVal, newVal) -> emitProgress(player));
+
+        player.setOnReady(() -> {
+            if (loadSeq.getOrDefault(type, 0) != seq) {
+                disposePlayer(player);
+                finishPending(pendingTicket);
+                return;
+            }
+            boolean resumePlayback = false;
+            Playback replaced = players.put(type, player);
+            if (replaced != null) {
+                if (type == currentTrack) {
+                    cancelActiveFade();
+                    resumePlayback = replaced.getStatus() == PlaybackStatus.PLAYING;
+                }
+                replaced.detachSpectrum();
+                replaced.stop();
+                disposePlayer(replaced);
+            }
+            trackFiles.put(type, file);
+            trackGains.put(type, gain);
+            attachSpectrumListener(player);
+            if (currentTrack == null) {
+                currentTrack = type;
+            }
+            if (type == currentTrack && replaced != null && resumePlayback) player.play();
+            if (onLoaded != null) onLoaded.run();
+            finishPending(pendingTicket);
+            notifyPlaybackChanged();
         });
     }
 
     public void unloadTrack(TrackType type) {
         if (type == null) return;
         loadSeq.merge(type, 1, Integer::sum);
-        MediaPlayer removed = players.remove(type);
-        trackNames.remove(type);
+        Playback removed = players.remove(type);
+        trackFiles.remove(type);
         trackGains.remove(type);
         if (removed == null) return;
         if (type == currentTrack) {
             cancelActiveFade();
             currentTrack = null;
-            nowPlaying.set("—");
         }
-        removed.setAudioSpectrumListener(null);
+        removed.detachSpectrum();
         removed.stop();
-        removed.dispose();
+        disposePlayer(removed);
+        notifyPlaybackChanged();
     }
 
     public TrackType getCurrentTrack() {
@@ -402,13 +627,13 @@ public class MusicService {
         if (type == null || type == currentTrack || !players.containsKey(type)) return;
         cancelActiveFade();
         if (currentTrack != null && players.containsKey(currentTrack)) {
-            MediaPlayer old = players.get(currentTrack);
+            Playback old = players.get(currentTrack);
             old.pause();
-            old.setAudioSpectrumListener(null);
+            old.detachSpectrum();
         }
         currentTrack = type;
         attachSpectrumListener(players.get(type));
-        nowPlaying.set(trackNames.getOrDefault(type, type.name()));
+        notifyPlaybackChanged();
     }
 
     // =========================================================================
@@ -423,6 +648,7 @@ public class MusicService {
         if (mode != PlaybackMode.MOOD) return; // guard T-08
         if (!players.containsKey(newTrack)) return;
 
+        audioFocus.claimForMode();
         cancelActiveFade();
 
         if (previewPlayer != null) {
@@ -431,19 +657,19 @@ public class MusicService {
 
         Duration currentTime = Duration.ZERO;
         if (currentTrack != null) {
-            MediaPlayer oldPlayer = players.get(currentTrack);
+            Playback oldPlayer = players.get(currentTrack);
             currentTime = oldPlayer.getCurrentTime();
             oldPlayer.pause();
-            oldPlayer.setAudioSpectrumListener(null);
+            oldPlayer.detachSpectrum();
         }
 
         currentTrack = newTrack;
-        MediaPlayer nextPlayer = players.get(newTrack);
+        Playback nextPlayer = players.get(newTrack);
         attachSpectrumListener(nextPlayer);
         nextPlayer.seek(currentTime);
         nextPlayer.play();
 
-        nowPlaying.set(trackNames.getOrDefault(newTrack, newTrack.name()));
+        notifyPlaybackChanged();
     }
 
     // =========================================================================
@@ -454,109 +680,87 @@ public class MusicService {
      * Inicia la preescucha de un archivo sin afectar los slots de mood asignados.
      * Pausa el reproductor de mood activo y, si hay uno de playlist sonando, también lo pausa.
      */
-    public void previewTrack(File file) {
-        if (file == null || !file.exists()) return;
+    public boolean previewTrack(File file) {
+        return previewTrack(file, ResumePoint.START);
+    }
 
-        // (1) Pausar el reproductor de mood activo si estaba sonando
-        if (currentTrack != null && players.containsKey(currentTrack)) {
-            players.get(currentTrack).pause();
-        }
-        // T-08: pausar también el reproductor de playlist si está sonando
-        if (playlistPlayer != null && playlistPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
-            playlistPlayer.pause();
-        }
+    private boolean previewTrack(File file, ResumePoint resume) {
+        if (file == null || !file.exists()) return false;
 
-        if (onDemandPlayer != null && onDemandPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
-            onDemandPlayer.pause();
-        }
+        final PreviewTicket ticket = audioFocus.claimForNewPreview();
+        previewFile = file;
 
-        // (2) Detener y descartar la preescucha previa si existía
         if (previewPlayer != null) {
             previewPlayer.stop();
-            previewPlayer.dispose();
+            disposePlayer(previewPlayer);
             previewPlayer = null;
         }
 
-        // (3) Preparación en background (conversión FLAC + RMS)
-        audioPrep.submit(() -> {
-            try {
-                final File finalFile;
-                if (file.getName().toLowerCase().endsWith(".flac")) {
-                    finalFile = ConversorUtils.convertFlacToWav(file);
+        final int pendingTicket = beginPending(NowPlayingSource.PREVIEW, null, file, null);
+        requestMetadata(file);
+        engines.plan(file, PlaybackUse.LISTEN).whenComplete((plan, error) -> Platform.runLater(
+                () -> openPreviewPlayer(file, plan, error, ticket, pendingTicket, resume)));
+        return true;
+    }
+
+    private void openPreviewPlayer(File file, PlaybackPlan plan, Throwable error, PreviewTicket ticket,
+                                   int pendingTicket, ResumePoint resume) {
+        if (audioFocus.readinessOf(ticket) == PreviewReadiness.DISCARD) {
+            if (error == null) plan.discard();
+            finishPending(pendingTicket);
+            return;
+        }
+        if (error != null) {
+            System.err.println("Error en preparación de preescucha de " + file.getName() + ": " + error.getMessage());
+            failPending(pendingTicket, error);
+            return;
+        }
+        try {
+            Playback player = plan.open();
+            hold(player, plan);
+            previewGain = plan.gain();
+            player.setVolume(effectiveGain(previewGain));
+
+            player.setOnEndOfMedia(() -> Platform.runLater(() -> {
+                if (player != previewPlayer) return;
+                if (previewLoopEnabled) {
+                    player.seek(Duration.ZERO);
+                    player.play();
                 } else {
-                    finalFile = file;
+                    stopPreview();
                 }
+            }));
 
-                final double gain = ConversorUtils.calculateGainForRMS(finalFile);
-                final String previewLabel = "▶ " + file.getName();
+            player.setOnError(() -> Platform.runLater(() -> {
+                System.err.println("Preview playback error: " + player.getError());
+                if (player == previewPlayer) stopPreview();
+                failPending(pendingTicket, player.getError());
+            }));
 
-                // (4) Construcción del reproductor en el hilo FX
-                Platform.runLater(() -> {
-                    try {
-                        String sourceUrl = finalFile.toURI().toString();
-                        Media media = new Media(sourceUrl);
-                        MediaPlayer player = new MediaPlayer(media);
-                        previewGain = gain;
-                        player.setVolume(effectiveGain(gain));
+            player.currentTimeProperty().addListener((obs, oldVal, newVal) -> emitProgress(player));
 
-                        player.setOnEndOfMedia(() -> {
-                            Platform.runLater(() -> {
-                                if (previewLoopEnabled) {
-                                    player.seek(Duration.ZERO);
-                                    player.play();
-                                } else {
-                                    String restoredName = currentTrack != null
-                                            ? trackNames.getOrDefault(currentTrack, "—")
-                                            : "—";
-                                    nowPlaying.set(restoredName);
-                                    if (previewPlayer != null) {
-                                        previewPlayer.dispose();
-                                        previewPlayer = null;
-                                    }
-                                }
-                            });
-                        });
+            previewPlayer = player;
+            observeStatus(player);
+            attachSpectrumListener(player);
+            notifyPlaybackChanged();
 
-                        player.currentTimeProperty().addListener((obs, oldVal, newVal) -> {
-                            if (previewProgressListener != null) {
-                                Duration total = player.getTotalDuration();
-                                if (total != null && !total.isUnknown()) {
-                                    previewProgressListener.accept(newVal, total);
-                                }
-                            }
-                        });
-
-                        previewPlayer = player;
-                        attachSpectrumListener(player);
-
-                        player.setOnReady(() -> {
-                            player.play();
-                            nowPlaying.set(previewLabel);
-                            if (previewProgressListener != null) {
-                                previewProgressListener.accept(Duration.ZERO, player.getTotalDuration());
-                            }
-                        });
-
-                    } catch (Exception e) {
-                        System.err.println("Error al iniciar preescucha de "
-                                + file.getName() + ": " + e.getMessage());
-                        e.printStackTrace();
-                    }
-                });
-
-            } catch (Exception e) {
-                System.err.println("Error en preparación de preescucha de "
-                        + file.getName() + ": " + e.getMessage());
-                e.printStackTrace();
-            }
-        });
+            player.setOnReady(() -> {
+                boolean current = player == previewPlayer;
+                if (current && audioFocus.readinessOf(ticket) == PreviewReadiness.PLAY) resume.applyTo(player);
+                finishPending(pendingTicket);
+            });
+        } catch (RuntimeException e) {
+            System.err.println("Error al iniciar preescucha de " + file.getName() + ": " + e.getMessage());
+            failPending(pendingTicket, e);
+        }
     }
 
     public void stopPreview() {
         if (previewPlayer != null) {
             previewPlayer.stop();
-            previewPlayer.dispose();
+            disposePlayer(previewPlayer);
             previewPlayer = null;
+            notifyPlaybackChanged();
         }
     }
 
@@ -566,6 +770,7 @@ public class MusicService {
 
     public void play() {
         if (mode != PlaybackMode.MOOD) return; // guard T-08
+        audioFocus.claimForMode();
         if (currentTrack != null && players.containsKey(currentTrack))
             players.get(currentTrack).play();
     }
@@ -576,13 +781,6 @@ public class MusicService {
             players.get(currentTrack).pause();
     }
 
-    public void stop() {
-        if (mode != PlaybackMode.MOOD) return; // guard T-08
-        cancelActiveFade();
-        if (currentTrack != null && players.containsKey(currentTrack))
-            players.get(currentTrack).stop();
-    }
-
     /**
      * Baja el volumen a 0 en 1 segundo, luego pausa y restaura el volumen.
      * No-op mientras el modo activo sea PLAYLIST (T-08).
@@ -591,8 +789,9 @@ public class MusicService {
         if (mode != PlaybackMode.MOOD) return; // guard T-08
         cancelActiveFade();
         if (currentTrack == null || !players.containsKey(currentTrack)) return;
-        MediaPlayer player = players.get(currentTrack);
+        Playback player = players.get(currentTrack);
         double savedVolume = player.getVolume();
+        fadingOutPlayer = player;
         activeFade = new Timeline(
             new KeyFrame(
                 javafx.util.Duration.millis(1000),
@@ -606,6 +805,7 @@ public class MusicService {
             if (onComplete != null) onComplete.run();
         });
         activeFade.play();
+        notifyPlaybackChanged();
     }
 
     /**
@@ -614,9 +814,10 @@ public class MusicService {
      */
     public void fadeInAndPlay() {
         if (mode != PlaybackMode.MOOD) return; // guard T-08
+        audioFocus.claimForMode();
         cancelActiveFade();
         if (currentTrack == null || !players.containsKey(currentTrack)) return;
-        MediaPlayer player = players.get(currentTrack);
+        Playback player = players.get(currentTrack);
         double targetVolume = effectiveGain(trackGains.getOrDefault(currentTrack, 1.0));
         player.setVolume(0.0);
         player.play();
@@ -637,6 +838,7 @@ public class MusicService {
     private void cancelActiveFade() {
         if (activeFade != null) {
             activeFade.stop();
+            fadingOutPlayer = null;
             if (mode == PlaybackMode.PLAYLIST) {
                 if (playlistPlayer != null) {
                     playlistPlayer.setVolume(effectiveGain(playlistGain));
@@ -648,12 +850,13 @@ public class MusicService {
                 }
             }
             activeFade = null;
+            notifyPlaybackChanged();
         }
     }
 
     public boolean isPlaying() {
         if (currentTrack == null || !players.containsKey(currentTrack)) return false;
-        return players.get(currentTrack).getStatus() == MediaPlayer.Status.PLAYING;
+        return isSounding(players.get(currentTrack));
     }
 
     // =========================================================================
@@ -661,7 +864,26 @@ public class MusicService {
     // =========================================================================
 
     public void previewPlay() {
-        if (previewPlayer != null) previewPlayer.play();
+        if (previewPlayer == null) return;
+        audioFocus.claimForPreview();
+        previewPlayer.play();
+    }
+
+    public boolean previewSoundedLast() {
+        return audioFocus.previewSoundedLast();
+    }
+
+    private void pausePreviewPlayer() {
+        previewPlayer.pause();
+    }
+
+    private void pauseModePlayers() {
+        cancelActiveFade();
+        if (currentTrack != null && players.containsKey(currentTrack)) {
+            players.get(currentTrack).pause();
+        }
+        if (playlistPlayer != null) playlistPlayer.pause();
+        if (onDemandPlayer != null) onDemandPlayer.pause();
     }
 
     public void previewPause() {
@@ -669,7 +891,7 @@ public class MusicService {
     }
 
     public boolean isPreviewPlaying() {
-        return previewPlayer != null && previewPlayer.getStatus() == MediaPlayer.Status.PLAYING;
+        return previewPlayer != null && previewPlayer.getStatus() == PlaybackStatus.PLAYING;
     }
 
     public boolean isPreviewLoaded() {
@@ -678,10 +900,6 @@ public class MusicService {
 
     public void setPreviewLoop(boolean enabled) {
         this.previewLoopEnabled = enabled;
-    }
-
-    public void setPreviewProgressListener(BiConsumer<Duration, Duration> listener) {
-        this.previewProgressListener = listener;
     }
 
     public void seekPreview(double fraction) {
@@ -700,86 +918,124 @@ public class MusicService {
      * Carga y reproduce un archivo de audio en el modo playlist.
      * No-op si el modo activo no es PLAYLIST.
      * Reutiliza el pipeline asíncrono de loadTrack:
-     *   audioPrep (FLAC→WAV + RMS) → Platform.runLater (construcción de MediaPlayer).
      */
     public void playPlaylistTrack(File file) {
-        if (mode != PlaybackMode.PLAYLIST) return; // guard T-09
+        consecutivePlaylistFailures = 0;
+        requestPlaylistTrack(file, ResumePoint.START);
+    }
 
-        audioPrep.submit(() -> {
-            try {
-                final File finalFile;
-                if (file.getName().toLowerCase().endsWith(".flac")) {
-                    finalFile = ConversorUtils.convertFlacToWav(file);
-                } else {
-                    finalFile = file;
-                }
+    public void skipToPlaylistTrack(File file) {
+        requestPlaylistTrack(file, ResumePoint.START);
+    }
 
-                final double gain = ConversorUtils.calculateGainForRMS(finalFile);
+    private void requestPlaylistTrack(File file, ResumePoint resume) {
+        if (mode != PlaybackMode.PLAYLIST) return;
+        audioFocus.claimForRequest();
+        cancelActiveFade();
+        final int seq = playlistLoads.begin();
+        playlistPendingTicket = beginPending(NowPlayingSource.PLAYLIST, null, file, null);
 
-                Platform.runLater(() -> {
-                    // T-17: re-verificar el modo dentro del runLater — la llamada async puede
-                    // completarse después de un cambio de modo
-                    if (mode != PlaybackMode.PLAYLIST) return;
-
-                    // T-16 + T-17: desconectar espectro ANTES de dispose del reproductor anterior
-                    if (playlistPlayer != null) {
-                        playlistPlayer.setAudioSpectrumListener(null); // T-16
-                        playlistPlayer.stop();
-                        playlistPlayer.dispose();
-                        playlistPlayer = null; // null después de dispose (T-17)
-                    }
-
-                    String sourceUrl = finalFile.toURI().toString();
-                    Media media = new Media(sourceUrl);
-                    MediaPlayer player = new MediaPlayer(media);
-
-                    player.setVolume(effectiveGain(gain));
-                    playlistGain = gain;
-
-                    // T-16: adjuntar espectro ANTES de setOnReady (activo desde el primer frame)
-                    attachSpectrumListener(player);
-
-                    // Listener de progreso del panel de playlist
-                    player.currentTimeProperty().addListener((obs, oldVal, newVal) -> {
-                        if (playlistProgressListener != null) {
-                            Duration total = player.getTotalDuration();
-                            if (total != null && !total.isUnknown()) {
-                                playlistProgressListener.accept(newVal, total);
-                            }
-                        }
-                    });
-
-                    nowPlaying.set(file.getName());
-
-                    // T-05/T-09: al llegar al fin de la pista, delegar la lógica de avance
-                    // al callback suministrado por el controlador (onPlaylistEnd)
-                    player.setOnEndOfMedia(() -> Platform.runLater(() -> {
-                        if (mode == PlaybackMode.PLAYLIST && onPlaylistEnd != null) {
-                            onPlaylistEnd.run();
-                        }
-                    }));
-
-                    // En caso de error, avanzar para no quedar bloqueado en una pista mala
-                    player.setOnError(() -> {
-                        System.err.println("Error en pista de playlist: " + player.getError());
-                        Platform.runLater(() -> {
-                            if (mode == PlaybackMode.PLAYLIST && player == playlistPlayer && onPlaylistEnd != null) {
-                                onPlaylistEnd.run();
-                            }
-                        });
-                    });
-
-                    // Arrancar la reproducción cuando el reproductor esté listo
-                    player.setOnReady(() -> player.play());
-
-                    playlistPlayer = player;
-                });
-
-            } catch (Exception e) {
-                System.err.println("No se pudo cargar la pista de playlist: " + e.getMessage());
-                e.printStackTrace();
+        requestMetadata(file);
+        playlistPrep = engines.plan(file, PlaybackUse.LISTEN);
+        playlistPrep.whenComplete((plan, error) -> Platform.runLater(() -> {
+            if (error != null) {
+                System.err.println("No se pudo cargar la pista de playlist: " + error.getMessage());
+                failPlaylistLoad(seq, error);
+                return;
             }
-        });
+            openPlaylistPlayer(file, plan, seq, resume);
+        }));
+    }
+
+    public void prefetch(File next) {
+        final int ticket = ++prefetchTicket;
+        final CompletableFuture<PlaybackPlan> afterCurrent = playlistPrep;
+        engines.streamsAsync(next).whenComplete((streams, error) -> Platform.runLater(() -> {
+            if (ticket != prefetchTicket) return;
+            if (Boolean.TRUE.equals(streams)) audio.prefetcher().cancel();
+            else audio.prefetcher().schedule(next, afterCurrent);
+        }));
+    }
+
+    public AudioServices audio() {
+        return audio;
+    }
+
+    private void openPlaylistPlayer(File file, PlaybackPlan plan, int seq, ResumePoint resume) {
+        final double gain = plan.gain();
+        if (!playlistLoads.isCurrent(seq) || mode != PlaybackMode.PLAYLIST) {
+            plan.discard();
+            if (playlistLoads.isCurrent(seq)) finishPending(playlistPendingTicket);
+            return;
+        }
+        final Playback player;
+        try {
+            player = plan.open();
+        } catch (RuntimeException ex) {
+            System.err.println("Could not open playlist track: " + ex.getMessage());
+            failPlaylistLoad(seq, ex);
+            return;
+        }
+        hold(player, plan);
+        player.setVolume(effectiveGain(gain));
+        observeStatus(player);
+        player.currentTimeProperty().addListener((obs, oldVal, newVal) -> emitProgress(player));
+        player.setOnEndOfMedia(() -> Platform.runLater(() -> {
+            if (mode == PlaybackMode.PLAYLIST && player == playlistPlayer && onPlaylistEnd != null) {
+                onPlaylistEnd.run();
+            }
+        }));
+        player.setOnError(() -> Platform.runLater(() -> handlePlaylistPlayerError(player, seq)));
+        player.setOnReady(() -> commitPlaylistPlayer(player, file, gain, seq, resume));
+    }
+
+    private void commitPlaylistPlayer(Playback player, File file, double gain, int seq, ResumePoint resume) {
+        if (!playlistLoads.isCurrent(seq) || mode != PlaybackMode.PLAYLIST) {
+            disposePlayer(player);
+            if (playlistLoads.isCurrent(seq)) finishPending(playlistPendingTicket);
+            return;
+        }
+        consecutivePlaylistFailures = 0;
+        cancelActiveFade();
+        releasePlaylistPlayer();
+        playlistGain = gain;
+        playlistPlayer = player;
+        playlistFile = file;
+        attachSpectrumListener(player);
+        resume.applyTo(player);
+        finishPending(playlistPendingTicket);
+        notifyPlaybackChanged();
+    }
+
+    private void handlePlaylistPlayerError(Playback player, int seq) {
+        System.err.println("Playlist playback error: " + player.getError());
+        if (player == playlistPlayer) {
+            if (mode == PlaybackMode.PLAYLIST && onPlaylistTrackFailed != null) onPlaylistTrackFailed.run();
+            return;
+        }
+        disposePlayer(player);
+        failPlaylistLoad(seq, player.getError());
+    }
+
+    private void failPlaylistLoad(int seq, Throwable error) {
+        if (!playlistLoads.isCurrent(seq)) return;
+        failPending(playlistPendingTicket, error);
+        boolean canSkip = onPlaylistTrackFailed != null
+                && ++consecutivePlaylistFailures <= MAX_CONSECUTIVE_PLAYLIST_FAILURES;
+        if (canSkip) {
+            onPlaylistTrackFailed.run();
+            return;
+        }
+        consecutivePlaylistFailures = 0;
+        releasePlaylistState();
+    }
+
+    private void releasePlaylistPlayer() {
+        if (playlistPlayer == null) return;
+        playlistPlayer.detachSpectrum();
+        playlistPlayer.stop();
+        disposePlayer(playlistPlayer);
+        playlistPlayer = null;
     }
 
     /**
@@ -788,8 +1044,10 @@ public class MusicService {
      */
     public void playlistPlay() {
         if (mode != PlaybackMode.PLAYLIST) return;
+        audioFocus.claimForMode();
+        cancelActiveFade();
         if (playlistPlayer != null
-                && playlistPlayer.getStatus() != MediaPlayer.Status.PLAYING) {
+                && playlistPlayer.getStatus() != PlaybackStatus.PLAYING) {
             playlistPlayer.play();
         }
     }
@@ -801,24 +1059,25 @@ public class MusicService {
     public void playlistPause() {
         if (mode != PlaybackMode.PLAYLIST) return;
         if (playlistPlayer == null) return;
-        if (playlistPlayer.getStatus() != MediaPlayer.Status.PLAYING) return;
+        if (playlistPlayer.getStatus() != PlaybackStatus.PLAYING) return;
 
         cancelActiveFade();
         final double savedGain = playlistGain;
+        final Playback fading = playlistPlayer;
+        fadingOutPlayer = fading;
         activeFade = new Timeline(
             new KeyFrame(
                 javafx.util.Duration.millis(1000),
-                new KeyValue(playlistPlayer.volumeProperty(), 0.0, Interpolator.EASE_IN)
+                new KeyValue(fading.volumeProperty(), 0.0, Interpolator.EASE_IN)
             )
         );
         activeFade.setOnFinished(e -> {
-            if (playlistPlayer != null) {
-                playlistPlayer.pause();
-                playlistPlayer.setVolume(effectiveGain(savedGain));
-            }
+            fading.pause();
+            fading.setVolume(effectiveGain(savedGain));
             activeFade = null;
         });
         activeFade.play();
+        notifyPlaybackChanged();
     }
 
     /**
@@ -826,11 +1085,17 @@ public class MusicService {
      * T-17: null-guard antes de dispose; null del campo después de dispose.
      */
     public void stopPlaylist() {
-        if (playlistPlayer != null) {
-            playlistPlayer.stop();
-            playlistPlayer.dispose();
-            playlistPlayer = null;
-        }
+        consecutivePlaylistFailures = 0;
+        finishPending(playlistPendingTicket);
+        releasePlaylistState();
+    }
+
+    private void releasePlaylistState() {
+        playlistLoads.invalidate();
+        if (mode == PlaybackMode.PLAYLIST) cancelActiveFade();
+        releasePlaylistPlayer();
+        playlistFile = null;
+        notifyPlaybackChanged();
     }
 
     /**
@@ -849,8 +1114,7 @@ public class MusicService {
 
     /** Retorna true si el reproductor de playlist está en estado PLAYING. */
     public boolean isPlaylistPlaying() {
-        return playlistPlayer != null
-                && playlistPlayer.getStatus() == MediaPlayer.Status.PLAYING;
+        return isSounding(playlistPlayer);
     }
 
     /** Establece el callback que se invoca al llegar al fin de una pista del playlist. */
@@ -858,97 +1122,107 @@ public class MusicService {
         this.onPlaylistEnd = r;
     }
 
-    /** Establece el listener de progreso para el panel de playlist. */
-    public void setPlaylistProgressListener(BiConsumer<Duration, Duration> l) {
-        this.playlistProgressListener = l;
+    public void setOnPlaylistTrackFailed(Runnable r) {
+        this.onPlaylistTrackFailed = r;
     }
 
     private void disposeOnDemandPlayer() {
         if (onDemandPlayer != null) {
-            onDemandPlayer.setAudioSpectrumListener(null);
+            onDemandPlayer.detachSpectrum();
             onDemandPlayer.stop();
-            onDemandPlayer.dispose();
+            disposePlayer(onDemandPlayer);
             onDemandPlayer = null;
         }
+        onDemandFile = null;
+        onDemandTitle = null;
+        notifyPlaybackChanged();
     }
 
     public void playOnDemand(File file, String title, Runnable onStarted) {
+        playOnDemand(file, title, onStarted, ResumePoint.START);
+    }
+
+    private void playOnDemand(File file, String title, Runnable onStarted, ResumePoint resume) {
         if (file == null || !file.exists()) return;
+        audioFocus.claimForRequest();
+        if (resume != ResumePoint.START) disposeOnDemandPlayer();
         final int seq = ++onDemandSeq;
+        final int pendingTicket = beginPending(NowPlayingSource.ON_DEMAND, null, file, title);
 
-        audioPrep.submit(() -> {
-            try {
-                final File finalFile = file.getName().toLowerCase().endsWith(".flac")
-                        ? ConversorUtils.convertFlacToWav(file) : file;
-                final double gain = ConversorUtils.calculateGainForRMS(finalFile);
+        requestMetadata(file);
+        engines.plan(file, PlaybackUse.LISTEN).whenComplete((plan, error) -> Platform.runLater(
+                () -> openOnDemandPlayer(file, title, onStarted, plan, error, seq, pendingTicket, resume)));
+    }
 
-                Platform.runLater(() -> {
-                    if (seq != onDemandSeq) return;
+    private void openOnDemandPlayer(File file, String title, Runnable onStarted, PlaybackPlan plan,
+                                    Throwable error, int seq, int pendingTicket,
+                                    ResumePoint resume) {
+        if (seq != onDemandSeq) {
+            if (error == null) plan.discard();
+            finishPending(pendingTicket);
+            return;
+        }
+        if (error != null) {
+            System.err.println("Could not load on-demand track: " + error.getMessage());
+            failPending(pendingTicket, error);
+            return;
+        }
+        final double gain = plan.gain();
+        final Playback player;
+        try {
+            player = plan.open();
+        } catch (RuntimeException ex) {
+            System.err.println("Could not open on-demand track: " + ex.getMessage());
+            failPending(pendingTicket, ex);
+            return;
+        }
+        hold(player, plan);
 
-                    final MediaPlayer player;
-                    try {
-                        player = new MediaPlayer(new Media(finalFile.toURI().toString()));
-                    } catch (RuntimeException ex) {
-                        System.err.println("Could not open on-demand track: " + ex.getMessage());
-                        return;
-                    }
-
-                    player.currentTimeProperty().addListener((obs, o, nv) -> {
-                        if (onDemandProgressListener != null && player == onDemandPlayer) {
-                            Duration total = player.getTotalDuration();
-                            if (total != null && !total.isUnknown()) onDemandProgressListener.accept(nv, total);
-                        }
-                    });
-                    player.setOnEndOfMedia(() -> Platform.runLater(() -> {
-                        if (player != onDemandPlayer) return;
-                        if (onDemandLoop) {
-                            player.seek(Duration.ZERO);
-                            player.play();
-                        } else {
-                            player.pause();
-                            player.seek(Duration.ZERO);
-                            if (onDemandStateListener != null) onDemandStateListener.run();
-                        }
-                    }));
-                    player.setOnError(() -> {
-                        System.err.println("On-demand playback error: " + player.getError());
-                        Platform.runLater(() -> {
-                            if (player == onDemandPlayer) {
-                                if (onDemandStateListener != null) onDemandStateListener.run();
-                            } else {
-                                player.dispose();
-                            }
-                        });
-                    });
-                    player.setOnReady(() -> {
-                        if (seq != onDemandSeq) {
-                            player.dispose();
-                            return;
-                        }
-                        setPlaybackMode(PlaybackMode.ON_DEMAND);
-                        disposeOnDemandPlayer();
-                        stopPreview();
-                        onDemandGain = gain;
-                        player.setVolume(effectiveGain(gain));
-                        attachSpectrumListener(player);
-                        onDemandPlayer = player;
-                        nowPlaying.set(title != null ? title : file.getName());
-                        player.play();
-                        if (onDemandProgressListener != null)
-                            onDemandProgressListener.accept(Duration.ZERO, player.getTotalDuration());
-                        if (onStarted != null) onStarted.run();
-                        if (onDemandStateListener != null) onDemandStateListener.run();
-                    });
-                });
-            } catch (Exception e) {
-                System.err.println("Could not load on-demand track: " + e.getMessage());
-                e.printStackTrace();
+        observeStatus(player);
+        player.currentTimeProperty().addListener((obs, o, nv) -> emitProgress(player));
+        player.setOnEndOfMedia(() -> Platform.runLater(() -> {
+            if (player != onDemandPlayer) return;
+            if (onDemandLoop) {
+                player.seek(Duration.ZERO);
+                player.play();
+            } else {
+                player.pause();
+                player.seek(Duration.ZERO);
             }
+        }));
+        player.setOnError(() -> {
+            System.err.println("On-demand playback error: " + player.getError());
+            Platform.runLater(() -> {
+                if (player != onDemandPlayer) disposePlayer(player);
+                failPending(pendingTicket, player.getError());
+                notifyPlaybackChanged();
+            });
+        });
+        player.setOnReady(() -> {
+            if (seq != onDemandSeq) {
+                disposePlayer(player);
+                finishPending(pendingTicket);
+                return;
+            }
+            setPlaybackMode(PlaybackMode.ON_DEMAND);
+            disposeOnDemandPlayer();
+            stopPreview();
+            onDemandGain = gain;
+            player.setVolume(effectiveGain(gain));
+            attachSpectrumListener(player);
+            onDemandPlayer = player;
+            onDemandFile = file;
+            onDemandTitle = title != null && !title.isBlank() ? title : null;
+            resume.applyTo(player);
+            if (onStarted != null) onStarted.run();
+            finishPending(pendingTicket);
         });
     }
 
     public void onDemandPlay() {
-        if (mode == PlaybackMode.ON_DEMAND && onDemandPlayer != null) onDemandPlayer.play();
+        if (mode != PlaybackMode.ON_DEMAND || onDemandPlayer == null) return;
+        audioFocus.claimForMode();
+        onDemandPlayer.play();
     }
 
     public void onDemandPause() {
@@ -956,8 +1230,7 @@ public class MusicService {
     }
 
     public boolean isOnDemandPlaying() {
-        return mode == PlaybackMode.ON_DEMAND && onDemandPlayer != null
-                && onDemandPlayer.getStatus() == MediaPlayer.Status.PLAYING;
+        return mode == PlaybackMode.ON_DEMAND && isSounding(onDemandPlayer);
     }
 
     public void seekOnDemand(double fraction) {
@@ -969,14 +1242,6 @@ public class MusicService {
 
     public void setOnDemandLoop(boolean enabled) {
         this.onDemandLoop = enabled;
-    }
-
-    public void setOnDemandProgressListener(BiConsumer<Duration, Duration> l) {
-        this.onDemandProgressListener = l;
-    }
-
-    public void setOnDemandStateListener(Runnable r) {
-        this.onDemandStateListener = r;
     }
 
     // =========================================================================
@@ -991,13 +1256,9 @@ public class MusicService {
         this.loopEnabled = enabled;
     }
 
-    public void setProgressListener(BiConsumer<Duration, Duration> listener) {
-        this.progressListener = listener;
-    }
-
     public void seekCurrentTrack(double fraction) {
         if (currentTrack != null && players.containsKey(currentTrack)) {
-            MediaPlayer player = players.get(currentTrack);
+            Playback player = players.get(currentTrack);
             Duration total = player.getTotalDuration();
             if (total != null && !total.isUnknown())
                 player.seek(total.multiply(fraction));

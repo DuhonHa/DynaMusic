@@ -1,9 +1,14 @@
 package com.marianocarrizo.dynamusic.config;
 
+import com.marianocarrizo.dynamusic.audio.cache.CacheLimit;
 import com.marianocarrizo.dynamusic.enums.TrackType;
 import com.marianocarrizo.dynamusic.model.AuraPreset;
 import com.marianocarrizo.dynamusic.model.AuraSlot;
 import com.marianocarrizo.dynamusic.model.Scene;
+import com.google.gson.Gson;
+import com.marianocarrizo.dynamusic.model.NowPlayingSource;
+import com.marianocarrizo.dynamusic.model.RepeatMode;
+import com.marianocarrizo.dynamusic.model.AppMode;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -216,5 +221,291 @@ class SessionConfigTest {
         assertNull(cfg.getVideoSegmentEndMs());
         assertFalse(Boolean.TRUE.equals(cfg.getBoomerangEnabled()));
         assertEquals("FIT", cfg.getBackgroundFitMode());
+    }
+
+    @Test
+    void sessionWithoutRepeatDataStartsWithRepeatOff() {
+        SessionConfig cfg = new Gson().fromJson("{}", SessionConfig.class);
+
+        for (NowPlayingSource source : NowPlayingSource.values()) {
+            assertEquals(RepeatMode.OFF, cfg.getRepeatMode(source));
+        }
+    }
+
+    @Test
+    void legacyBooleanRepeatFlagsMigrateToAllForPlaylistsAndOneForSingleTracks() {
+        String json = "{\"repeatModes\":{\"PLAYLIST\":true,\"MOOD\":true,\"ON_DEMAND\":false}}";
+
+        SessionConfig cfg = new Gson().fromJson(json, SessionConfig.class);
+
+        assertEquals(RepeatMode.ALL, cfg.getRepeatMode(NowPlayingSource.PLAYLIST));
+        assertEquals(RepeatMode.ONE, cfg.getRepeatMode(NowPlayingSource.MOOD));
+        assertEquals(RepeatMode.OFF, cfg.getRepeatMode(NowPlayingSource.ON_DEMAND));
+        assertEquals(RepeatMode.OFF, cfg.getRepeatMode(NowPlayingSource.PREVIEW));
+    }
+
+    @Test
+    void unknownStoredRepeatValuesFallBackToOff() {
+        SessionConfig cfg = new Gson().fromJson("{\"repeatModes\":{\"PLAYLIST\":\"sideways\"}}", SessionConfig.class);
+
+        assertEquals(RepeatMode.OFF, cfg.getRepeatMode(NowPlayingSource.PLAYLIST));
+    }
+
+    @Test
+    void repeatModesRoundTripAndAreNormalizedPerSource() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setRepeatMode(NowPlayingSource.PLAYLIST, RepeatMode.ONE);
+        cfg.setRepeatMode(NowPlayingSource.MOOD, RepeatMode.ALL);
+        Gson gson = new Gson();
+
+        SessionConfig reloaded = gson.fromJson(gson.toJson(cfg), SessionConfig.class);
+
+        assertEquals(RepeatMode.ONE, reloaded.getRepeatMode(NowPlayingSource.PLAYLIST));
+        assertEquals(RepeatMode.ONE, reloaded.getRepeatMode(NowPlayingSource.MOOD));
+    }
+
+    @Test
+    void audioCacheLimitDefaultsWhenTheSessionPredatesIt() {
+        SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
+
+        assertEquals(CacheLimit.GB_2, loaded.getAudioCacheLimit());
+    }
+
+    @Test
+    void audioCacheLimitSurvivesAJsonRoundTrip() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setAudioCacheLimit(CacheLimit.GB_5);
+
+        SessionConfig loaded = new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class);
+
+        assertEquals(CacheLimit.GB_5, loaded.getAudioCacheLimit());
+    }
+
+    @Test
+    void anUnknownPersistedLimitFallsBackToTheDefault() {
+        SessionConfig loaded = new Gson().fromJson("{\"audioCacheLimit\":\"GB_999\"}", SessionConfig.class);
+
+        assertEquals(CacheLimit.DEFAULT, loaded.getAudioCacheLimit());
+    }
+
+    @Test
+    void adoptingACopiesTheLoadedLimitIntoTheLiveConfig() {
+        SessionConfig loaded = new SessionConfig();
+        loaded.setAudioCacheLimit(CacheLimit.GB_10);
+        SessionConfig live = new SessionConfig();
+
+        live.adoptAudioCacheLimitFrom(loaded);
+
+        assertEquals(CacheLimit.GB_10, live.getAudioCacheLimit());
+    }
+
+    @Test
+    void savingOtherSettingsDoesNotResetTheLimit() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setAudioCacheLimit(CacheLimit.GB_1);
+
+        cfg.setAmbianceScreenIndex(2);
+
+        assertEquals(CacheLimit.GB_1, cfg.getAudioCacheLimit());
+    }
+
+    @Test
+    void settingNullRestoresTheDefault() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setAudioCacheLimit(CacheLimit.GB_20);
+
+        cfg.setAudioCacheLimit(null);
+
+        assertEquals(CacheLimit.DEFAULT, cfg.getAudioCacheLimit());
+    }
+
+    @Test
+    void streamingEngineIsOffForAFreshConfig() {
+        assertFalse(new SessionConfig().isStreamingEngineEnabled());
+    }
+
+    @Test
+    void streamingEngineIsOffWhenTheSessionPredatesIt() {
+        SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
+
+        assertFalse(loaded.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void streamingEngineSurvivesAJsonRoundTrip() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setStreamingEngineEnabled(true);
+
+        SessionConfig loaded = new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class);
+
+        assertTrue(loaded.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void streamingEngineCanBeTurnedBackOff() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setStreamingEngineEnabled(true);
+
+        cfg.setStreamingEngineEnabled(false);
+
+        assertFalse(new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class).isStreamingEngineEnabled());
+    }
+
+    @Test
+    void adoptingCopiesTheLoadedStreamingEngineIntoTheLiveConfig() {
+        SessionConfig loaded = new SessionConfig();
+        loaded.setStreamingEngineEnabled(true);
+        SessionConfig live = new SessionConfig();
+
+        live.adoptStreamingEngineFrom(loaded);
+
+        assertTrue(live.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void savingOtherSettingsDoesNotResetTheStreamingEngine() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setStreamingEngineEnabled(true);
+
+        cfg.setAudioCacheLimit(CacheLimit.GB_1);
+
+        assertTrue(cfg.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void exclusiveOutputIsOffForAFreshConfig() {
+        assertFalse(new SessionConfig().isExclusiveOutputEnabled());
+    }
+
+    @Test
+    void exclusiveOutputIsOffWhenTheSessionPredatesIt() {
+        SessionConfig loaded = new Gson().fromJson("{\"streamingEngine\":true}", SessionConfig.class);
+
+        assertFalse(loaded.isExclusiveOutputEnabled());
+        assertTrue(loaded.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void exclusiveOutputSurvivesAJsonRoundTrip() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setExclusiveOutputEnabled(true);
+
+        SessionConfig loaded = new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class);
+
+        assertTrue(loaded.isExclusiveOutputEnabled());
+    }
+
+    @Test
+    void exclusiveOutputCanBeTurnedBackOff() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setExclusiveOutputEnabled(true);
+
+        cfg.setExclusiveOutputEnabled(false);
+
+        assertFalse(new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class).isExclusiveOutputEnabled());
+    }
+
+    @Test
+    void adoptingTheStreamingEngineAlsoCopiesExclusiveOutput() {
+        SessionConfig loaded = new SessionConfig();
+        loaded.setExclusiveOutputEnabled(true);
+        SessionConfig live = new SessionConfig();
+
+        live.adoptStreamingEngineFrom(loaded);
+
+        assertTrue(live.isExclusiveOutputEnabled());
+    }
+
+    @Test
+    void exclusiveOutputIsIndependentFromTheStreamingEngine() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setExclusiveOutputEnabled(true);
+
+        assertFalse(cfg.isStreamingEngineEnabled());
+        assertTrue(cfg.isExclusiveOutputEnabled());
+    }
+
+    @Test
+    void noUpdateIsSkippedForAFreshConfig() {
+        assertNull(new SessionConfig().getSkippedUpdateVersion());
+    }
+
+    @Test
+    void noUpdateIsSkippedWhenTheSessionPredatesIt() {
+        SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
+
+        assertNull(loaded.getSkippedUpdateVersion());
+    }
+
+    @Test
+    void theSkippedUpdateVersionSurvivesAJsonRoundTrip() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setSkippedUpdateVersion("2.1.0");
+
+        SessionConfig loaded = new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class);
+
+        assertEquals("2.1.0", loaded.getSkippedUpdateVersion());
+    }
+
+    @Test
+    void settingNullClearsTheSkippedUpdateVersion() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setSkippedUpdateVersion("2.1.0");
+
+        cfg.setSkippedUpdateVersion(null);
+
+        assertNull(cfg.getSkippedUpdateVersion());
+    }
+
+    @Test
+    void adoptingCopiesTheLoadedSkippedUpdateVersionIntoTheLiveConfig() {
+        SessionConfig loaded = new SessionConfig();
+        loaded.setSkippedUpdateVersion("2.1.0");
+        SessionConfig live = new SessionConfig();
+
+        live.adoptSkippedUpdateVersionFrom(loaded);
+
+        assertEquals("2.1.0", live.getSkippedUpdateVersion());
+    }
+
+    @Test
+    void configWithoutASavedModeStartsInSession() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.getActiveScene();
+
+        assertEquals(AppMode.SESSION, cfg.getAppMode());
+    }
+
+    @Test
+    void firstRunStartsInListen() {
+        assertEquals(AppMode.LISTEN, SessionConfig.firstRun().getAppMode());
+    }
+
+    @Test
+    void savedModeWinsOverTheDefaults() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.addScene("Boss");
+        cfg.setAppMode(AppMode.LISTEN);
+
+        assertEquals(AppMode.LISTEN, cfg.getAppMode());
+    }
+
+    @Test
+    void appModeIsStoredAsLowercaseName() {
+        SessionConfig cfg = new SessionConfig();
+        cfg.setAppMode(AppMode.LISTEN);
+
+        assertTrue(new Gson().toJson(cfg).contains("\"appMode\":\"listen\""));
+    }
+
+    @Test
+    void adoptingAppModeCopiesTheSavedChoice() {
+        SessionConfig loaded = new SessionConfig();
+        loaded.setAppMode(AppMode.LISTEN);
+        SessionConfig live = new SessionConfig();
+
+        live.adoptAppModeFrom(loaded);
+
+        assertEquals(AppMode.LISTEN, live.getAppMode());
     }
 }

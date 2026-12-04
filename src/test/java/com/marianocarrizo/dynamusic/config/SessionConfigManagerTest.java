@@ -2,10 +2,12 @@ package com.marianocarrizo.dynamusic.config;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.marianocarrizo.dynamusic.audio.cache.CacheLimit;
 import com.marianocarrizo.dynamusic.enums.TrackType;
 import com.marianocarrizo.dynamusic.model.AuraSlot;
 import com.marianocarrizo.dynamusic.model.BackgroundConfig;
 import com.marianocarrizo.dynamusic.model.Scene;
+import com.marianocarrizo.dynamusic.model.AppMode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +20,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SessionConfigManagerTest {
+
+    @Test
+    void savedCacheLimitIsReadWithoutTouchingTheRest(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("session.json");
+        Files.writeString(file, "{\"audioCacheLimit\":\"GB_10\"}");
+
+        assertEquals(CacheLimit.GB_10, new SessionConfigManager(file).readSavedCacheLimit());
+    }
+
+    @Test
+    void savedCacheLimitFallsBackToTheDefaultWhenMissingOrBroken(@TempDir Path dir) throws IOException {
+        assertEquals(CacheLimit.DEFAULT, new SessionConfigManager(dir.resolve("none.json")).readSavedCacheLimit());
+        Path broken = Files.writeString(dir.resolve("broken.json"), "{{{");
+        assertEquals(CacheLimit.DEFAULT, new SessionConfigManager(broken).readSavedCacheLimit());
+        Path old = Files.writeString(dir.resolve("old.json"), "{\"masterVolume\":0.5}");
+        assertEquals(CacheLimit.DEFAULT, new SessionConfigManager(old).readSavedCacheLimit());
+    }
 
     @Test
     void missingFileYieldsFreshConfigWithOneScene(@TempDir Path dir) {
@@ -121,5 +140,52 @@ class SessionConfigManagerTest {
         assertEquals(1, second.getScenes().size());
         assertEquals(first.getActiveSceneId(), second.getActiveSceneId());
         assertEquals(legacy, Files.readString(dir.resolve("session.json.bak")));
+    }
+
+    @Test
+    void libraryCollapsedDefaultsToVisibleAndRoundTrips(@TempDir Path dir) {
+        SessionConfigManager mgr = new SessionConfigManager(dir.resolve("session.json"));
+        SessionConfig cfg = new SessionConfig();
+        assertFalse(cfg.isLibraryCollapsed());
+
+        cfg.setLibraryCollapsed(true);
+        mgr.save(cfg);
+
+        assertTrue(mgr.load().isLibraryCollapsed());
+    }
+
+    @Test
+    void missingFileStartsInListen(@TempDir Path dir) {
+        SessionConfig cfg = new SessionConfigManager(dir.resolve("session.json")).load();
+
+        assertEquals(AppMode.LISTEN, cfg.getAppMode());
+    }
+
+    @Test
+    void existingSessionWithScenesAndNoSavedModeStartsInSession(@TempDir Path dir) {
+        SessionConfigManager mgr = new SessionConfigManager(dir.resolve("session.json"));
+        SessionConfig cfg = new SessionConfig();
+        cfg.getActiveScene();
+        mgr.save(cfg);
+
+        assertEquals(AppMode.SESSION, mgr.load().getAppMode());
+    }
+
+    @Test
+    void savedModeSurvivesARoundTrip(@TempDir Path dir) {
+        SessionConfigManager mgr = new SessionConfigManager(dir.resolve("session.json"));
+        SessionConfig cfg = new SessionConfig();
+        cfg.getActiveScene();
+        cfg.setAppMode(AppMode.LISTEN);
+        mgr.save(cfg);
+
+        assertEquals(AppMode.LISTEN, mgr.load().getAppMode());
+    }
+
+    @Test
+    void malformedFileFallsBackToSession(@TempDir Path dir) throws IOException {
+        Path file = Files.writeString(dir.resolve("session.json"), "{ nope");
+
+        assertEquals(AppMode.SESSION, new SessionConfigManager(file).load().getAppMode());
     }
 }

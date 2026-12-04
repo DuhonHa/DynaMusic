@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.marianocarrizo.dynamusic.controller.MoodPanelController"
+      spacing="14" alignment="CENTER">
+    <padding>
+        <Insets top="10" right="4" bottom="4" left="4"/>
+    </padding>
+
+    <GridPane hgap="10" vgap="10" alignment="CENTER" VBox.vgrow="ALWAYS">
+        <columnConstraints>
+            <ColumnConstraints hgrow="ALWAYS" minWidth="100" percentWidth="50"/>
+            <ColumnConstraints hgrow="ALWAYS" minWidth="100" percentWidth="50"/>
+        </columnConstraints>
+        <rowConstraints>
+            <RowConstraints vgrow="ALWAYS" minHeight="80"/>
+            <RowConstraints vgrow="ALWAYS" minHeight="80"/>
+        </rowConstraints>
+        <children>
+            <Button fx:id="btnPaused" onAction="#onSwitchToPaused"
+                    maxWidth="Infinity" maxHeight="Infinity" styleClass="btn-phase"
+                    GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Button fx:id="btnNormal" onAction="#onSwitchToNormal"
+                    maxWidth="Infinity" maxHeight="Infinity" styleClass="btn-phase"
+                    GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Button fx:id="btnRaged" onAction="#onSwitchToRaged"
+                    maxWidth="Infinity" maxHeight="Infinity" styleClass="btn-phase"
+                    GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Button fx:id="btnAdvantage" onAction="#onSwitchToAdvantage"
+                    maxWidth="Infinity" maxHeight="Infinity" styleClass="btn-phase"
+                    GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+        </children>
+    </GridPane>
+</VBox>
