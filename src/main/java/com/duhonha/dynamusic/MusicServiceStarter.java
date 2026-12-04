@@ -6,7 +6,11 @@ import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.config.SessionConfigManager;
 import com.duhonha.dynamusic.service.DataFolderMigration;
+import com.duhonha.dynamusic.service.FfmpegLocator;
+import com.duhonha.dynamusic.service.OpenRequest;
+import com.duhonha.dynamusic.service.SingleInstance;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Cursor;
@@ -14,21 +18,40 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.StageStyle;
+import java.io.File;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class MusicServiceStarter extends Application {
 
     private double xOffset = 0;
     private double yOffset = 0;
+    private final SingleInstance singleInstance = SingleInstance.forCurrentUser();
+    private List<File> launchFiles = List.of();
+
+    @Override
+    public void init() {
+        OpenRequest launch = OpenRequest.fromPaths(getParameters().getRaw());
+        launchFiles = launch.files();
+        boolean runningElsewhere = singleInstance.claim() == SingleInstance.Role.SECONDARY;
+        if (runningElsewhere && singleInstance.forward(launch)) System.exit(0);
+        if (!runningElsewhere) DataFolderMigration.migrateIfNeeded();
+    }
+
+    @Override
+    public void stop() {
+        singleInstance.close();
+    }
 
     @Override
     public void start(Stage stage) throws Exception {
-        DataFolderMigration.migrateIfNeeded();
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/views/player_view.fxml"));
         Parent root = loader.load();
 
@@ -96,10 +119,16 @@ public class MusicServiceStarter extends Application {
         // Captura de teclado numérico - 1, 2, 3, 4
         PlayerController controller = loader.getController();
         controller.setHostServices(getHostServices());
+        stage.setOnCloseRequest(e -> {
+            e.consume();
+            controller.shutdownApp();
+        });
 
         // Sondeo de ffmpeg: se inyecta ANTES de applySession para que la restauración
         // del boomerang sepa si ffmpeg está disponible antes de intentar un re-bake
         controller.setFfmpegAvailable(BoomerangBaker.isFfmpegAvailable());
+        FfmpegLocator.onResolved(() -> Platform.runLater(
+                () -> controller.setFfmpegAvailable(BoomerangBaker.isFfmpegAvailable())));
 
         // Auto-carga de sesión guardada (G3): se aplica ANTES de stage.show()
         // para que la UI refleje el estado anterior desde el primer render
@@ -109,10 +138,14 @@ public class MusicServiceStarter extends Application {
 
         // Set de teclas actualmente presionadas para ignorar key-repeat del SO
         Set<KeyCode> heldKeys = new HashSet<>();
+        stage.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (!isFocused) heldKeys.clear();
+        });
 
         scene.setOnKeyPressed(e -> {
             if (heldKeys.contains(e.getCode())) return; // ignorar repetición
             heldKeys.add(e.getCode());
+            if (!controller.moodKeysEnabled()) return;
             switch (e.getCode()) {
                 case DIGIT1 -> controller.switchTrack(TrackType.PAUSED);
                 case DIGIT2 -> controller.switchTrack(TrackType.NORMAL);
@@ -122,6 +155,8 @@ public class MusicServiceStarter extends Application {
         });
 
         scene.setOnKeyReleased(e -> heldKeys.remove(e.getCode()));
+
+        interceptSpaceBeforeFocusedButton(scene, heldKeys, controller);
 
         addResizeSupport(stage, root);
 
@@ -135,6 +170,36 @@ public class MusicServiceStarter extends Application {
         stage.centerOnScreen();
 
         stage.show();
+
+        Platform.runLater(() -> controller.openFiles(launchFiles));
+        singleInstance.listen(request -> Platform.runLater(() -> {
+            bringToFront(stage);
+            controller.openFiles(request.files());
+        }));
+    }
+
+    private static void bringToFront(Stage stage) {
+        stage.setIconified(false);
+        stage.toFront();
+        stage.requestFocus();
+    }
+
+    private static void interceptSpaceBeforeFocusedButton(
+            Scene scene, Set<KeyCode> heldKeys, PlayerController controller) {
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (!isPlaybackShortcut(e, scene)) return;
+            e.consume();
+            if (heldKeys.add(KeyCode.SPACE)) controller.toggleLastUsedPlayer();
+        });
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> {
+            if (!isPlaybackShortcut(e, scene)) return;
+            e.consume();
+            heldKeys.remove(KeyCode.SPACE);
+        });
+    }
+
+    private static boolean isPlaybackShortcut(KeyEvent e, Scene scene) {
+        return e.getCode() == KeyCode.SPACE && !(scene.getFocusOwner() instanceof TextInputControl);
     }
 
     private void addResizeSupport(Stage stage, Parent root) {

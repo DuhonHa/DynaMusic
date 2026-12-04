@@ -1,8 +1,12 @@
 package com.duhonha.dynamusic.config;
 
+import com.duhonha.dynamusic.audio.cache.CacheLimit;
 import com.duhonha.dynamusic.enums.TrackType;
+import com.duhonha.dynamusic.model.AppMode;
 import com.duhonha.dynamusic.model.BackgroundConfig;
+import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.Playlist;
+import com.duhonha.dynamusic.model.RepeatMode;
 import com.duhonha.dynamusic.model.Scene;
 
 import java.util.ArrayList;
@@ -45,6 +49,8 @@ public class SessionConfig {
     // Last folder opened with "Open Folder" — null if never used
     private String lastFolderPath;
 
+    private String libraryRoot;
+
     // Lista de playlists del usuario (nueva — aditiva; null en sesiones antiguas)
     private List<Playlist> playlists;
 
@@ -54,13 +60,106 @@ public class SessionConfig {
     // Nombre de la playlist activa al cerrar la sesión; null si ninguna
     private String activePlaylistName;
 
+    private boolean libraryCollapsed;
+
+    private double libraryDividerPosition = 0.3;
+
     // Sensibilidad por mood: TrackType.name() -> Double; null en sesiones antiguas (defecto 2.0)
     private Map<String, Double> moodSensitivities;
 
     // Volumen maestro [0.0-1.0]; boxed Double para que Gson deserialice null (no 0.0) en sesiones antiguas
     private Double masterVolume;
 
+    private Map<String, String> repeatModes;
+
+    private Boolean ambianceIntroduced;
+
+    private String audioCacheLimit;
+
+    private Boolean streamingEngine;
+
+    private Boolean exclusiveOutput;
+    private String skippedUpdateVersion;
+
+    private String appMode;
+
     public SessionConfig() {}
+
+    public static SessionConfig firstRun() {
+        SessionConfig fresh = new SessionConfig();
+        fresh.ambianceIntroduced = Boolean.FALSE;
+        fresh.appMode = AppMode.LISTEN.storedName();
+        return fresh;
+    }
+
+    public boolean isAmbianceIntroduced() {
+        return AmbianceIntroduction.isIntroduced(ambianceIntroduced);
+    }
+
+    public void markAmbianceIntroduced() {
+        ambianceIntroduced = Boolean.TRUE;
+    }
+
+    public void adoptAmbianceIntroductionFrom(SessionConfig other) {
+        ambianceIntroduced = other.ambianceIntroduced;
+    }
+
+    public CacheLimit getAudioCacheLimit() {
+        return CacheLimit.fromName(audioCacheLimit);
+    }
+
+    public void setAudioCacheLimit(CacheLimit limit) {
+        audioCacheLimit = limit == null ? null : limit.name();
+    }
+
+    public void adoptAudioCacheLimitFrom(SessionConfig other) {
+        audioCacheLimit = other.audioCacheLimit;
+    }
+
+    public boolean isStreamingEngineEnabled() {
+        return Boolean.TRUE.equals(streamingEngine);
+    }
+
+    public void setStreamingEngineEnabled(boolean enabled) {
+        streamingEngine = enabled;
+    }
+
+    public boolean isExclusiveOutputEnabled() {
+        return Boolean.TRUE.equals(exclusiveOutput);
+    }
+
+    public void setExclusiveOutputEnabled(boolean enabled) {
+        exclusiveOutput = enabled;
+    }
+
+    public void adoptStreamingEngineFrom(SessionConfig other) {
+        streamingEngine = other.streamingEngine;
+        exclusiveOutput = other.exclusiveOutput;
+    }
+
+    public AppMode getAppMode() {
+        return AppMode.fromStored(appMode);
+    }
+
+    public void setAppMode(AppMode mode) {
+        appMode = mode == null ? null : mode.storedName();
+    }
+
+    public void adoptAppModeFrom(SessionConfig other) {
+        appMode = other.appMode;
+    }
+
+    public String getSkippedUpdateVersion() {
+        return skippedUpdateVersion;
+    }
+
+    public void setSkippedUpdateVersion(String version) {
+        skippedUpdateVersion = version;
+    }
+
+    public void adoptSkippedUpdateVersionFrom(SessionConfig other) {
+        skippedUpdateVersion = other.skippedUpdateVersion;
+    }
 
     public List<Scene> getScenes() {
         return (scenes != null) ? Collections.unmodifiableList(scenes) : List.of();
@@ -246,6 +345,9 @@ public class SessionConfig {
     public String getLastFolderPath() { return lastFolderPath; }
     public void setLastFolderPath(String path) { this.lastFolderPath = path; }
 
+    public String getLibraryRoot() { return libraryRoot; }
+    public void setLibraryRoot(String path) { this.libraryRoot = path; }
+
     // --- Playlists ---
 
     /**
@@ -276,6 +378,12 @@ public class SessionConfig {
     }
 
     // --- Active playlist name ---
+
+    public double getLibraryDividerPosition() { return libraryDividerPosition; }
+    public void setLibraryDividerPosition(double position) { this.libraryDividerPosition = position; }
+
+    public boolean isLibraryCollapsed() { return libraryCollapsed; }
+    public void setLibraryCollapsed(boolean collapsed) { this.libraryCollapsed = collapsed; }
 
     public String getActivePlaylistName() { return activePlaylistName; }
     public void setActivePlaylistName(String name) { this.activePlaylistName = name; }
@@ -330,6 +438,16 @@ public class SessionConfig {
 
     public void setMasterVolume(double v) {
         this.masterVolume = v;
+    }
+
+    public RepeatMode getRepeatMode(NowPlayingSource source) {
+        String stored = repeatModes == null ? null : repeatModes.get(source.name());
+        return source.supportedRepeat(RepeatMode.fromStored(stored));
+    }
+
+    public void setRepeatMode(NowPlayingSource source, RepeatMode mode) {
+        if (repeatModes == null) repeatModes = new LinkedHashMap<>();
+        repeatModes.put(source.name(), mode.name());
     }
 
     // --- Video segment loop ---
