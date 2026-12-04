@@ -11,8 +11,8 @@ import com.duhonha.dynamusic.audio.stream.FakePcmSink;
 import com.duhonha.dynamusic.audio.stream.FakePcmSource;
 import com.duhonha.dynamusic.audio.stream.PcmFormats;
 import com.duhonha.dynamusic.service.AudioAnalyzer;
-import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -99,7 +99,7 @@ class StreamingPlaybackTest {
     void readyCallbackRegisteredBeforeDeliveryFiresOnce() throws Exception {
         source = new FakePcmSource(FORMAT, constantPcm(100, 0));
         sink = new FakePcmSink(FORMAT);
-        ArrayDeque<Runnable> deferred = new ArrayDeque<>();
+        ConcurrentLinkedQueue<Runnable> deferred = new ConcurrentLinkedQueue<>();
         playback = new StreamingPlayback(source, sink, deferred::add);
 
         playback.setOnReady(readies::incrementAndGet);
