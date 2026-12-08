@@ -9,12 +9,12 @@ import java.util.Locale;
 import java.util.Optional;
 
 public enum AudioFormat {
-    MP3(PlaybackRoute.NATIVE, TagFormat.ID3V2, "mp3"),
-    M4A(PlaybackRoute.NATIVE, TagFormat.MP4, "m4a"),
+    MP3(PlaybackRoute.FFMPEG, TagFormat.ID3V2, "mp3"),
+    M4A(PlaybackRoute.FFMPEG, TagFormat.MP4, "m4a"),
     AAC(PlaybackRoute.FFMPEG, TagFormat.NONE, "aac"),
     WAV(PlaybackRoute.NATIVE, TagFormat.NONE, "wav"),
     AIFF(PlaybackRoute.NATIVE, TagFormat.NONE, "aiff", "aif"),
-    FLAC(PlaybackRoute.JAVA_SOUND, TagFormat.FLAC, "flac"),
+    FLAC(PlaybackRoute.NATIVE, TagFormat.FLAC, "flac"),
     OGG(PlaybackRoute.FFMPEG, TagFormat.OGG, "ogg"),
     OPUS(PlaybackRoute.FFMPEG, TagFormat.OGG, "opus"),
     WMA(PlaybackRoute.FFMPEG, TagFormat.NONE, "wma"),

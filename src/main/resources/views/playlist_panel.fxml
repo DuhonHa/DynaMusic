@@ -18,12 +18,19 @@
         <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary"/>
     </HBox>
 
-    <ListView fx:id="lstPlaylistTracks" VBox.vgrow="ALWAYS" prefHeight="150"/>
+    <StackPane fx:id="trackArea" VBox.vgrow="ALWAYS">
+        <ListView fx:id="lstPlaylistTracks" prefHeight="150"/>
+    </StackPane>
 
     <HBox spacing="8">
         <Button fx:id="btnAddToPlaylist" text="Add selected" onAction="#onAddToPlaylist" styleClass="btn-secondary">
             <tooltip>
                 <Tooltip text="Add the file or folder selected in the library"/>
+            </tooltip>
+        </Button>
+        <Button fx:id="btnSaveQueue" text="Save as playlist" onAction="#onSaveQueue" styleClass="btn-secondary" visible="false" managed="false">
+            <tooltip>
+                <Tooltip text="Keep this temporary queue as a playlist"/>
             </tooltip>
         </Button>
         <Button fx:id="btnRemoveTrack" text="Remove" onAction="#onRemoveTrack" styleClass="btn-secondary">

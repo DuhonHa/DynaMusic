@@ -2,79 +2,88 @@
 
 # DynaMusic
 
-Reproductor de música y ambientación para sesiones de rol de mesa. Cada **escena** tiene cuatro moods (PAUSED, NORMAL, RAGED, ADVANTAGE) con su track, un fondo de imagen o video y un **aura** visual que reacciona a la música. Durante la partida cambiás de mood con el teclado y todo acompaña el momento.
+A music player with two modes. **Listen** is an everyday player built for high-res FLAC. **Session** is for tabletop RPG sessions: each **scene** has four moods (PAUSED, NORMAL, RAGED, ADVANTAGE), each with its own track, an image or video background and a visual **aura** that reacts to the music. During the game you switch moods with the keyboard and everything follows the moment.
 
-Proyecto personal, sin fines comerciales.
+Personal, non-commercial project.
 
-![Ventana principal: barra de escenas, biblioteca, tarjetas de mood y franja Live aura](docs/screenshot-main.png)
+![Listen mode: library by folders, albums or artists, playlists and the playback bar showing the file quality](docs/screenshot-listen.png)
 
-![Ventana de ambiance con el aura Fire: viñeta, brasas en los costados y brillo de borde sobre un fondo de ejemplo](docs/screenshot-ambiance.png)
+![Session mode: scene, library, mood cards and the Live aura strip](docs/screenshot-main.png)
 
-## Qué hace
+![Scene editor: track, preset, colors, layers, levels and background per mood](docs/screenshot-scene-editor.png)
 
-- **Escenas** con un track por mood, fondo (imagen o video) y un aura por mood.
-- **Aura reactiva** que sigue el bombo, el redoblante y la melodía, sin tapar el centro de la pantalla.
-- **Ventana de ambiance** para mostrar en otro monitor.
-- **Play now y playlists** para tocar cualquier track fuera de los moods.
-- **YouTube**: buscar y bajar audio desde la app.
+![Playlists with the title, artist and album of each track](docs/screenshot-playlists.png)
 
-## Instalar
+![Ambiance window with the Fire aura: vignette, embers on the sides and edge glow over a sample background](docs/screenshot-ambiance.png)
 
-Bajá `DynaMusic-Setup-X.Y.Z.exe` desde [Releases](https://github.com/DuhonHa/DynaMusic/releases) y seguí el instalador. Trae todo lo necesario (Java y ffmpeg), no pide administrador y se actualiza solo: cuando hay una versión nueva aparece un aviso para instalarla ahora o al cerrar.
+## Features
 
-Opcional: **Node.js** o **Deno** mejoran la descarga desde YouTube.
+- **Listen and Session modes**: switch from the header; the app remembers the last one.
+- **Library** by folders, albums or artists, with accent-insensitive search.
+- **High-res audio**: FLAC and WAV through shared WASAPI, or exclusive for bit-perfect output. Follows changes of the Windows output device.
+- **Scenes** with one track per mood, a background (image or video) and an aura per mood.
+- **Reactive aura** that follows the kick, the snare and the melody without covering the center of the screen.
+- **Ambiance window** to show on another monitor.
+- **Play now and playlists** to play any track outside the moods.
+- **YouTube**: search and download audio from the app.
 
-## Cómo se usa
+## Install
 
-| Acción | Cómo |
+Download `DynaMusic-Setup-X.Y.Z.exe` from [Releases](https://github.com/DuhonHa/DynaMusic/releases) and run the installer. It bundles everything it needs (Java and ffmpeg), doesn't require admin rights and updates itself: when a new version is out, a notice lets you install it now, on close, later, or skip that version.
+
+Optional: **Node.js** or **Deno** improve YouTube downloads.
+
+## Usage
+
+| Action | How |
 |---|---|
-| Cargar música | **Open Folder** |
-| Asignar un track a un mood | Arrastrarlo a la tarjeta, o clic derecho → **Assign to** |
-| Cambiar de mood | Teclas **1 / 2 / 3 / 4** o clic en la tarjeta |
-| Escuchar sin asignar | Doble clic en la biblioteca |
-| Reproducir on demand | Clic derecho → **Play now**, o **Enter** |
-| YouTube | Pegar una URL y **Add** o **Play**; **Browse** para buscar |
-| Escenas | **+** para crear, **Save as** para duplicar, **Edit scene** para auras y fondo |
-| Sacar el fondo | **Edit scene** → **Background** → **Remove** |
-| Ajustar el aura en vivo | Franja **Live aura** |
-| Ventana de ambiance | **Show/Hide ambiance**; la flecha elige el monitor |
+| Load music | **Open Folder** |
+| Assign a track to a mood | Drag it onto the card, or right-click → **Assign to** |
+| Switch mood | Keys **1 / 2 / 3 / 4** or click the card |
+| Listen without assigning | Double-click in the library |
+| Play on demand | Right-click → **Play now**, or **Enter** |
+| YouTube | Paste a URL and **Add** or **Play**; **Browse** to search |
+| Scenes | **+** to create, **Save as** to duplicate, **Edit scene** for auras and background |
+| Remove the background | **Edit scene** → **Background** → **Remove** |
+| Tweak the aura live | **Live aura** strip |
+| Ambiance window | **Show/Hide ambiance**; the arrow picks the monitor |
 
-## Formatos de audio
+## Audio formats
 
-**Soportados:** MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus, WMA y APE. Aparecen en la biblioteca, se pueden arrastrar y abrir con DynaMusic desde el Explorador.
+**Supported:** MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus, WMA and APE. They show up in the library, can be dragged in, and can be opened with DynaMusic from File Explorer.
 
-**Necesitan ffmpeg:** OGG, Opus, AAC, WMA, APE, los M4A con ALAC y los WAV, AIFF o FLAC de más de 96 kHz (se remuestrean a 96 kHz). El instalador incluye ffmpeg. Sin ffmpeg esos archivos siguen en la lista, atenuados, y al reproducirlos se explica el motivo; MP3, WAV, AIFF, M4A (AAC) y FLAC funcionan igual.
+**Need ffmpeg:** OGG, Opus, AAC, WMA, APE, M4A with ALAC, and WAV, AIFF or FLAC above 96 kHz (resampled to 96 kHz). The installer includes ffmpeg. Without ffmpeg those files stay in the list, dimmed, and playing them explains why; MP3, WAV, AIFF, M4A (AAC) and FLAC still work.
 
-**Calidad:** los 24 bits se conservan, sin dither ni recorte a 16 bits. Bajo el título se ve el formato, la profundidad, la frecuencia y el bitrate del archivo original, y se resalta cuando es alta resolución (más de 16 bits o más de 48 kHz).
+**Quality:** 24-bit audio is kept, with no dither or truncation to 16 bits. Below the title you can see the format, bit depth, sample rate and bitrate of the original file, highlighted when it is high-res (more than 16 bits or more than 48 kHz).
 
-**Caché:** los FLAC y los formatos que pasan por ffmpeg se convierten una sola vez a WAV en `%APPDATA%\DynaMusic\cache\audio`. La segunda reproducción es inmediata y la pista siguiente de una playlist se prepara por adelantado. El tamaño máximo va de 512 MB a 20 GB (2 GB por defecto) y se cambia con el engranaje de la cabecera de la ventana, que también muestra el espacio usado y permite vaciar la caché. Cuando se llena se borra primero lo que hace más tiempo que no se usa.
+**Cache:** FLAC files and formats that go through ffmpeg are converted once to WAV in `%APPDATA%\DynaMusic\cache\audio`. The second play is instant and the next track in a playlist is prepared ahead of time. The maximum size ranges from 512 MB to 20 GB (2 GB by default) and is set with the gear in the window header, which also shows the space used and lets you clear the cache. When it fills up, the least recently used files are deleted first.
 
-**Tags:** el título, el artista, el álbum y la carátula embebida se leen de FLAC, MP3, OGG, Opus y M4A. Lo que se baja de YouTube se guarda como MP3.
+**Tags:** title, artist, album and embedded cover art are read from FLAC, MP3, OGG, Opus and M4A. YouTube downloads are saved as MP3.
 
-Tus escenas y descargas se guardan en `%APPDATA%\DynaMusic` y no se borran al actualizar ni desinstalar.
+Your scenes and downloads are stored in `%APPDATA%\DynaMusic` and are not deleted when you update or uninstall.
 
-## Correr desde el código
+## Run from source
 
-Con JDK 25 y ffmpeg en el PATH:
+With JDK 25 ([Amazon Corretto](https://aws.amazon.com/corretto/), the one used for releases) and ffmpeg on the PATH:
 
 ```bash
 ./mvnw javafx:run
 ```
 
-## Estado del proyecto
+## Project status
 
-El código está en un refactor gradual, módulo por módulo, para mejorar su estructura y legibilidad. El plan y el avance están en [#28](https://github.com/DuhonHa/DynaMusic/issues/28).
+The code is going through a gradual refactor, module by module, to improve its structure and readability. The plan and progress are in [#28](https://github.com/DuhonHa/DynaMusic/issues/28).
 
-## Aviso sobre YouTube
+## YouTube notice
 
-La descarga de audio de YouTube es para uso personal. Respetar los derechos de autor y los términos de servicio de YouTube es responsabilidad de quien usa la app.
+Downloading audio from YouTube is for personal use. Respecting copyright and YouTube's terms of service is the user's responsibility.
 
-## Apoyar el proyecto
+## Support the project
 
-DynaMusic es gratis y open source. Si te sirve en tus partidas, podés invitarme un cafecito:
+DynaMusic is free and open source. If it helps your games, you can buy me a coffee:
 
-[![Invitame un café en cafecito.app](https://cdn.cafecito.app/imgs/buttons/button_5.svg)](https://cafecito.app/duhonha)
+[![Buy me a coffee on cafecito.app](https://cdn.cafecito.app/imgs/buttons/button_5.svg)](https://cafecito.app/duhonha)
 
-## Licencia
+## License
 
 [Apache 2.0](LICENSE)

@@ -18,7 +18,7 @@ class AudioFormatTest {
         assertEquals(Optional.of(AudioFormat.FLAC), AudioFormat.fromExtension("FLAC"));
         assertEquals(Optional.of(AudioFormat.FLAC), AudioFormat.fromExtension(".flac"));
         assertEquals(Optional.of(AudioFormat.FLAC), AudioFormat.fromFileName("song.FLAC"));
-        assertEquals(PlaybackRoute.JAVA_SOUND, AudioFormat.FLAC.route());
+        assertEquals(PlaybackRoute.NATIVE, AudioFormat.FLAC.route());
     }
 
     @Test
@@ -65,8 +65,9 @@ class AudioFormatTest {
 
     @Test
     void routesAndTagFormatsMatchTheDesign() {
-        assertEquals(PlaybackRoute.NATIVE, AudioFormat.MP3.route());
-        assertEquals(PlaybackRoute.NATIVE, AudioFormat.M4A.route());
+        assertEquals(PlaybackRoute.FFMPEG, AudioFormat.MP3.route());
+        assertEquals(PlaybackRoute.FFMPEG, AudioFormat.M4A.route());
+        assertEquals(PlaybackRoute.NATIVE, AudioFormat.WAV.route());
         assertEquals(PlaybackRoute.FFMPEG, AudioFormat.AAC.route());
         assertEquals(PlaybackRoute.FFMPEG, AudioFormat.OGG.route());
         assertEquals(TagFormat.ID3V2, AudioFormat.MP3.tagFormat());

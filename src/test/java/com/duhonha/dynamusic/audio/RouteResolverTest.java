@@ -14,87 +14,50 @@ class RouteResolverTest {
 
     @TempDir Path dir;
 
+    private final RouteResolver resolver = new RouteResolver();
+
     private File write(String name, byte[] bytes) throws IOException {
         return Files.write(dir.resolve(name), bytes).toFile();
     }
 
-    private static RouteResolver resolver(boolean ffmpeg) {
-        return new RouteResolver(() -> ffmpeg);
+    private PlaybackRoute route(File file) {
+        return resolver.resolve(file).orElseThrow();
     }
 
     @Test
-    void m4aWithAacStaysNative() throws IOException {
-        File file = write("a.m4a", AudioFixtures.m4a("mp4a", false));
-
-        assertEquals(PlaybackRoute.NATIVE, resolver(true).resolve(file).orElseThrow());
+    void sixteenAndTwentyFourBitWavStreamAsIs() throws IOException {
+        assertEquals(PlaybackRoute.NATIVE, route(write("cd.wav", AudioFixtures.wav(16, 44100, 2, false))));
+        assertEquals(PlaybackRoute.NATIVE, route(write("studio.wav", AudioFixtures.wav(24, 96000, 2, false))));
     }
 
     @Test
-    void m4aWithAlacGoesThroughFfmpegWhenSampleDescriptionIsAfterMediaData() throws IOException {
-        File file = write("a.m4a", AudioFixtures.m4a("alac", true));
-
-        assertEquals(PlaybackRoute.FFMPEG, resolver(true).resolve(file).orElseThrow());
+    void highRatePcmStreamsAsIsAndTheOutputResamplesIt() throws IOException {
+        assertEquals(PlaybackRoute.NATIVE, route(write("hires.wav", AudioFixtures.wav(24, 192000, 2, false))));
+        assertEquals(PlaybackRoute.NATIVE, route(write("hires.aiff", AudioFixtures.aiff(24, 192000))));
+        assertEquals(PlaybackRoute.NATIVE, route(write("hires.flac", AudioFixtures.flacHeader(192000, 24))));
     }
 
     @Test
-    void sixteenBitWavIsNativeAndTwentyFourBitToo() throws IOException {
-        File cd = write("cd.wav", AudioFixtures.wav(16, 44100, 2, false));
-        File studio = write("studio.wav", AudioFixtures.wav(24, 96000, 2, false));
-
-        assertEquals(PlaybackRoute.NATIVE, resolver(true).resolve(cd).orElseThrow());
-        assertEquals(PlaybackRoute.NATIVE, resolver(true).resolve(studio).orElseThrow());
+    void flacStreamsAsIs() throws IOException {
+        assertEquals(PlaybackRoute.NATIVE, route(write("normal.flac", AudioFixtures.flacHeader(44100, 16))));
     }
 
     @Test
-    void thirtyTwoBitIntegerWavUsesJavaSound() throws IOException {
-        File file = write("deep.wav", AudioFixtures.wav(32, 44100, 2, false));
-
-        assertEquals(PlaybackRoute.JAVA_SOUND, resolver(true).resolve(file).orElseThrow());
+    void samplesTheStreamCannotReadAreConvertedWithFfmpeg() throws IOException {
+        assertEquals(PlaybackRoute.FFMPEG, route(write("deep.wav", AudioFixtures.wav(32, 44100, 2, false))));
     }
 
     @Test
-    void highRateWavIsResampledByFfmpegWhenAvailable() throws IOException {
-        File file = write("hires.wav", AudioFixtures.wav(24, 192000, 2, false));
-
-        assertEquals(PlaybackRoute.FFMPEG, resolver(true).resolve(file).orElseThrow());
+    void unreadablePcmFilesGoThroughFfmpeg() {
+        assertEquals(PlaybackRoute.FFMPEG, route(dir.resolve("missing.wav").toFile()));
     }
 
     @Test
-    void highRateWavStaysNativeWithoutFfmpeg() throws IOException {
-        File file = write("hires.wav", AudioFixtures.wav(24, 192000, 2, false));
-
-        assertEquals(PlaybackRoute.NATIVE, resolver(false).resolve(file).orElseThrow());
-    }
-
-    @Test
-    void highRateAiffFollowsTheSameRule() throws IOException {
-        File file = write("hires.aiff", AudioFixtures.aiff(24, 192000));
-
-        assertEquals(PlaybackRoute.FFMPEG, resolver(true).resolve(file).orElseThrow());
-        assertEquals(PlaybackRoute.NATIVE, resolver(false).resolve(file).orElseThrow());
-    }
-
-    @Test
-    void flacUsesJavaSoundUnlessItsRateIsTooHigh() throws IOException {
-        File normal = write("normal.flac", AudioFixtures.flacHeader(44100, 16));
-        File hires = write("hires.flac", AudioFixtures.flacHeader(192000, 24));
-
-        assertEquals(PlaybackRoute.JAVA_SOUND, resolver(true).resolve(normal).orElseThrow());
-        assertEquals(PlaybackRoute.FFMPEG, resolver(true).resolve(hires).orElseThrow());
-        assertEquals(PlaybackRoute.JAVA_SOUND, resolver(false).resolve(hires).orElseThrow());
-    }
-
-    @Test
-    void unreadableFilesFallBackToTheFormatRoute() {
-        File missing = dir.resolve("missing.wav").toFile();
-
-        assertEquals(PlaybackRoute.NATIVE, resolver(true).resolve(missing).orElseThrow());
-    }
-
-    @Test
-    void formatsWithoutProbesUseTheirRegistryRoute() {
-        assertEquals(PlaybackRoute.FFMPEG, resolver(true).resolve(new File("a.ogg")).orElseThrow());
-        assertEquals(PlaybackRoute.NATIVE, resolver(true).resolve(new File("a.mp3")).orElseThrow());
-        assertTrue(resolver(true).resolve(new File("a.txt")).isEmpty());
+    void compressedFormatsAreConvertedWithFfmpeg() throws IOException {
+        assertEquals(PlaybackRoute.FFMPEG, route(new File("a.mp3")));
+        assertEquals(PlaybackRoute.FFMPEG, route(new File("a.ogg")));
+        assertEquals(PlaybackRoute.FFMPEG, route(write("a.m4a", AudioFixtures.m4a("mp4a", false))));
+        assertEquals(PlaybackRoute.FFMPEG, route(write("b.m4a", AudioFixtures.m4a("alac", true))));
+        assertTrue(resolver.resolve(new File("a.txt")).isEmpty());
     }
 }

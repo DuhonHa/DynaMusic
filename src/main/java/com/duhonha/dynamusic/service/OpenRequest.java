@@ -63,7 +63,7 @@ public record OpenRequest(List<File> files) {
         }
         if (requireAbsolute && !path.isAbsolute()) return Optional.empty();
         File file = path.toAbsolutePath().normalize().toFile();
-        boolean playable = file.isFile() && AudioFileCollector.isAudioFile(file);
+        boolean playable = file.isDirectory() || (file.isFile() && AudioFileCollector.isAudioFile(file));
         return playable ? Optional.of(file) : Optional.empty();
     }
 

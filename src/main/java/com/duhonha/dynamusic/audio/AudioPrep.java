@@ -24,7 +24,6 @@ public final class AudioPrep {
 
     private final AudioCache cache;
     private final RouteResolver resolver;
-    private final PcmConverter javaSound;
     private final PcmConverter ffmpeg;
     private final GainMeasurer gains;
     private final BooleanSupplier ffmpegAvailable;
@@ -32,11 +31,10 @@ public final class AudioPrep {
     private final Map<CacheKey, CompletableFuture<PreparedAudio>> inFlight = new ConcurrentHashMap<>();
     private final Set<CacheKey> knownFailures = ConcurrentHashMap.newKeySet();
 
-    public AudioPrep(AudioCache cache, RouteResolver resolver, PcmConverter javaSound, PcmConverter ffmpeg,
+    public AudioPrep(AudioCache cache, RouteResolver resolver, PcmConverter ffmpeg,
                      GainMeasurer gains, BooleanSupplier ffmpegAvailable, Executor userExecutor) {
         this.cache = cache;
         this.resolver = resolver;
-        this.javaSound = javaSound;
         this.ffmpeg = ffmpeg;
         this.gains = gains;
         this.ffmpegAvailable = ffmpegAvailable;
@@ -96,7 +94,6 @@ public final class AudioPrep {
                 .orElseThrow(() -> new UnplayableAudioException("Unsupported file: " + file.getName()));
         return switch (route) {
             case NATIVE -> prepareNative(file, key);
-            case JAVA_SOUND -> convertWithJavaSound(file, key);
             case FFMPEG -> convertWithFfmpeg(file, key);
         };
     }
@@ -110,17 +107,6 @@ public final class AudioPrep {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new UnplayableAudioException("Interrupted while measuring " + file.getName(), interrupted);
-        }
-    }
-
-    private PreparedAudio convertWithJavaSound(File file, CacheKey key) {
-        try {
-            return convert(javaSound, file, key);
-        } catch (IOException | UnplayableAudioException decodeFailure) {
-            if (!ffmpegAvailable.getAsBoolean()) throw unplayable(file, decodeFailure);
-            return convertWithFfmpeg(file, key);
-        } catch (InterruptedException interrupted) {
-            throw interrupted(file, interrupted);
         }
     }
 
