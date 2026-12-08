@@ -80,7 +80,6 @@ public class SessionConfig {
     private String skippedUpdateVersion;
     private String lastSeenVersion;
 
-    /** Last seen version of a fresh install: there is nothing new to tell on the first start. */
     public static final String FRESH_INSTALL = "";
 
     private String appMode;
@@ -155,7 +154,6 @@ public class SessionConfig {
         skippedUpdateVersion = other.skippedUpdateVersion;
     }
 
-    /** The version whose notes the user has already seen; {@code ""} on a fresh install, null before this existed. */
     public String getLastSeenVersion() {
         return lastSeenVersion;
     }

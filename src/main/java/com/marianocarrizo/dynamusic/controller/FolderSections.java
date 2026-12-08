@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Album titles for a queue taken from several folders: set on the first track of each folder. */
 final class FolderSections {
 
     private FolderSections() {
