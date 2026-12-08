@@ -14,6 +14,8 @@ final class LibraryCell extends TreeCell<File> {
 
     interface Host extends FileTrackMenuItems.Host {
         void createPlaylistFromFolder(File folder);
+
+        void playFolder(File folder);
     }
 
     private final Host host;
@@ -26,7 +28,9 @@ final class LibraryCell extends TreeCell<File> {
 
         MenuItem newFromFolder = new MenuItem("New playlist from folder");
         newFromFolder.setOnAction(e -> host.createPlaylistFromFolder(getItem()));
-        folderMenu.getItems().addAll(new PlaylistTargetMenu(host, this::getItem), newFromFolder);
+        MenuItem playFolder = new MenuItem("Play folder");
+        playFolder.setOnAction(e -> host.playFolder(getItem()));
+        folderMenu.getItems().addAll(playFolder, new PlaylistTargetMenu(host, this::getItem), newFromFolder);
 
         setOnDragDetected(e -> {
             File f = getItem();

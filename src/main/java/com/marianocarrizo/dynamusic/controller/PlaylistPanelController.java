@@ -13,13 +13,16 @@ import com.marianocarrizo.dynamusic.service.PlaylistManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.StackPane;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -46,6 +49,8 @@ public final class PlaylistPanelController {
         void playPlaylistTrack(File file);
 
         void persistPlaylists();
+
+        void playContext(String label, List<File> tracks, int start);
     }
 
 
@@ -57,6 +62,8 @@ public final class PlaylistPanelController {
     @FXML private ComboBox<String> cmbPlaylist;
     @FXML private ListView<PlaylistRow> lstPlaylistTracks;
     @FXML private Label lblTrackCounter;
+    @FXML private Button btnSaveQueue;
+    @FXML private StackPane trackArea;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "playlist-io");
@@ -88,6 +95,7 @@ public final class PlaylistPanelController {
         lstPlaylistTracks.setOnDragExited(e -> dragActivity.end());
         lstPlaylistTracks.setCellFactory(lv -> new PlaylistTrackCell(trackHost, host));
         PlaylistTrackCell.acceptFileDropsOnList(lstPlaylistTracks, trackHost);
+        new DropChoiceOverlay(trackArea, this::addZoneText, this::playFolders, this::addDroppedToPlaylist);
         lstPlaylistTracks.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.DELETE) onRemoveTrack();
         });
@@ -122,8 +130,18 @@ public final class PlaylistPanelController {
         lstPlaylistTracks.getItems().add(PlaylistRow.pending(text));
     }
 
-    private PlaylistRow rowFor(PlaylistItem item) {
-        return PlaylistRow.of(item, host.musicService().tags().peek(new File(item.getPath())));
+    private List<PlaylistRow> activeRows() {
+        List<PlaylistItem> items = playlistManager.getActiveItems();
+        List<String> sections = playlistManager.isTransientActive()
+                ? FolderSections.of(items.stream().map(item -> new File(item.getPath())).toList())
+                : List.of();
+        List<PlaylistRow> rows = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            PlaylistItem item = items.get(i);
+            PlaylistRow row = PlaylistRow.of(item, host.musicService().tags().peek(new File(item.getPath())));
+            rows.add(sections.isEmpty() ? row : row.inSection(sections.get(i)));
+        }
+        return rows;
     }
 
     private void requestTags() {
@@ -133,9 +151,9 @@ public final class PlaylistPanelController {
     }
 
     private void refreshRowLabels() {
-        List<PlaylistItem> items = playlistManager.getActiveItems();
-        for (int i = 0; i < items.size() && i < lstPlaylistTracks.getItems().size(); i++) {
-            PlaylistRow row = rowFor(items.get(i));
+        List<PlaylistRow> rows = activeRows();
+        for (int i = 0; i < rows.size() && i < lstPlaylistTracks.getItems().size(); i++) {
+            PlaylistRow row = rows.get(i);
             if (!row.equals(lstPlaylistTracks.getItems().get(i))) lstPlaylistTracks.getItems().set(i, row);
         }
     }
@@ -188,11 +206,9 @@ public final class PlaylistPanelController {
                 cmbPlaylist.setValue(null);
 
             int selected = lstPlaylistTracks.getSelectionModel().getSelectedIndex();
-            lstPlaylistTracks.getItems().setAll(
-                playlistManager.getActiveItems().stream()
-                    .map(this::rowFor)
-                    .toList()
-            );
+            lstPlaylistTracks.getItems().setAll(activeRows());
+            btnSaveQueue.setVisible(playlistManager.isTransientActive());
+            btnSaveQueue.setManaged(playlistManager.isTransientActive());
             requestTags();
             selectTrackRow(selected);
             lstPlaylistTracks.refresh();
@@ -240,6 +256,30 @@ public final class PlaylistPanelController {
             }
             String name = playlistManager.ensurePlaylist(playlistNameFor(folder)).getName();
             addTracks(name, tracks, Integer.MAX_VALUE, true);
+        });
+    }
+
+    void playFolders(List<File> items) {
+        if (items.isEmpty()) return;
+        File first = items.get(0);
+        File named = first.isDirectory() ? first : first.getAbsoluteFile().getParentFile();
+        collectInBackground(() -> AudioFileCollector.collectAll(items), tracks -> {
+            if (tracks.isEmpty()) {
+                showNoAudioFilesMessage();
+                return;
+            }
+            host.playContext(playlistNameFor(named), tracks, 0);
+        });
+    }
+
+    @FXML
+    private void onSaveQueue() {
+        String label = playlistManager.getActivePlaylistName();
+        String preferred = label == null || label.isBlank() ? DEFAULT_PLAYLIST_NAME : label;
+        playlistManager.saveTransient(preferred).ifPresent(name -> {
+            host.session().setActivePlaylistName(name);
+            persist();
+            refresh();
         });
     }
 
@@ -309,7 +349,7 @@ public final class PlaylistPanelController {
                 return playlistManager.getActivePlaylistName();
             }
             @Override public void filesDropped(List<File> files, int slot) {
-                addDroppedFiles(files, slot);
+                addDroppedToPlaylist(files);
             }
             @Override public void trackMoved(int from, int slot) {
                 moveTrackToSlot(from, slot);
@@ -326,12 +366,26 @@ public final class PlaylistPanelController {
         };
     }
 
-    private void addDroppedFiles(List<File> dropped, int slot) {
+    private String savedTarget() {
+        return playlistManager.isTransientActive() ? null : playlistManager.getActivePlaylistName();
+    }
+
+    private String addZoneText() {
+        String target = savedTarget();
+        return target == null ? "+  New playlist…" : "+  Add to \"" + target + "\"";
+    }
+
+    private void addDroppedToPlaylist(List<File> dropped) {
+        String target = savedTarget();
+        if (target == null) target = promptNewName().orElse(null);
+        if (target == null) return;
+        String name = target;
         collectInBackground(() -> AudioFileCollector.collectAll(dropped), tracks -> {
-            if (tracks.isEmpty()) return;
-            String target = playlistManager.isTransientActive() ? null : playlistManager.getActivePlaylistName();
-            if (target == null) target = playlistManager.ensurePlaylist(DEFAULT_PLAYLIST_NAME).getName();
-            addTracks(target, tracks, slot, false);
+            if (tracks.isEmpty()) {
+                showNoAudioFilesMessage();
+                return;
+            }
+            addTracks(name, tracks, Integer.MAX_VALUE, false);
         });
     }
 

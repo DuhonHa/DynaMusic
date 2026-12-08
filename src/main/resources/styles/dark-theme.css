@@ -74,6 +74,39 @@
     -fx-text-fill: #808085;
     -fx-font-size: 11px;
 }
+.drop-choice {
+    -fx-padding: 10;
+    -fx-background-color: rgba(18, 18, 22, 0.88);
+}
+.drop-zone {
+    -fx-background-color: rgba(40, 40, 48, 0.95);
+    -fx-background-radius: 8;
+    -fx-border-color: #55555f;
+    -fx-border-style: segments(8, 6);
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+}
+.drop-zone:targeted {
+    -fx-border-color: -mood-accent;
+    -fx-border-style: solid;
+}
+.drop-zone-title {
+    -fx-text-fill: #f0f0f0;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+.drop-zone:targeted .drop-zone-title {
+    -fx-text-fill: -mood-accent;
+}
+.drop-zone-hint {
+    -fx-text-fill: #9a9aa2;
+    -fx-font-size: 11px;
+}
+.playlist-row-section {
+    -fx-text-fill: -mood-accent;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
 .playlist-row-marker {
     -fx-text-fill: -mood-accent;
     -fx-font-size: 12px;
@@ -189,6 +222,20 @@
 }
 .dialog-pane > .button-bar > .container {
     -fx-background-color: transparent;
+}
+.whats-new-scroll,
+.whats-new-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+.whats-new-version {
+    -fx-text-fill: -mood-accent;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.whats-new-change {
+    -fx-text-fill: #e0e0e0;
+    -fx-font-size: 13px;
 }
 .check-box .box {
     -fx-background-color: #3a3a43;
