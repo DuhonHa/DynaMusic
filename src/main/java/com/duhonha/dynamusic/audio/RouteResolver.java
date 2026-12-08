@@ -5,7 +5,6 @@ import com.duhonha.dynamusic.audio.stream.SampleWidth;
 import java.io.File;
 import java.util.Optional;
 
-/** NATIVE: integer PCM the streaming engine reads as is. Everything else is converted to WAV with ffmpeg. */
 public final class RouteResolver {
 
     public Optional<PlaybackRoute> resolve(File file) {

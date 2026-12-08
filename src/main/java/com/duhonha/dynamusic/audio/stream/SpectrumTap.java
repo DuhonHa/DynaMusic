@@ -4,11 +4,6 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import javax.sound.sampled.AudioFormat;
 
-/**
- * Spectrum of the PCM a stream plays, shaped like the JavaFX audio spectrum the visuals were tuned on:
- * 256 equal-width bands up to Nyquist, in dB, one reading every 25 ms, floored at -75 dB.
- * Readings are computed as blocks are written and handed out only once the output has played them.
- */
 public final class SpectrumTap {
 
     @FunctionalInterface
@@ -67,7 +62,6 @@ public final class SpectrumTap {
         listener = next;
     }
 
-    /** Called from the stream thread whenever playback jumps to another source frame. */
     public void restart(long sourceFrame) {
         frame = sourceFrame;
         chunkFill = 0;
@@ -77,7 +71,6 @@ public final class SpectrumTap {
         queue.clear();
     }
 
-    /** Called from the stream thread with source PCM, before any volume is applied. */
     public void accept(byte[] data, int length) {
         int frames = length / frameBytes;
         if (listener == null) {
@@ -97,7 +90,6 @@ public final class SpectrumTap {
         }
     }
 
-    /** Called from the stream thread with the position the listener can hear now. */
     public void deliverUpTo(double playedSeconds) {
         Listener current = listener;
         while (!queue.isEmpty() && queue.peekFirst().seconds() <= playedSeconds) {

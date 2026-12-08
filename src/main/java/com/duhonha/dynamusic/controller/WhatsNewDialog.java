@@ -12,7 +12,6 @@ import javafx.stage.Window;
 
 import java.util.List;
 
-/** Shown once after an update, with what changed since the version the user had. */
 final class WhatsNewDialog {
 
     private static final String TITLE = "What's new";

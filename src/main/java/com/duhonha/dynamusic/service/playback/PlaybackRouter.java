@@ -12,7 +12,6 @@ import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
-/** Every track plays through the streaming engine: prepared first (converted to WAV when needed), then streamed. */
 public final class PlaybackRouter {
 
     private static final int OPEN_THREADS = 2;

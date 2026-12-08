@@ -12,10 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * On Windows the arguments Java receives are converted to the ANSI code page, which turns
- * characters outside it (e.g. Chinese file names) into '?'. This reads the Unicode command line.
- */
 public final class WindowsCommandLine {
 
     private static final long MAX_ARGUMENT_BYTES = 64 * 1024;
@@ -33,7 +29,6 @@ public final class WindowsCommandLine {
         }
     }
 
-    /** The application arguments are the last ones of the process command line. */
     static List<String> trailing(List<String> commandLine, List<String> received) {
         int start = commandLine.size() - received.size();
         return start < 1 ? received : List.copyOf(commandLine.subList(start, commandLine.size()));
