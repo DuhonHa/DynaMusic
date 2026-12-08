@@ -13,6 +13,8 @@ import com.marianocarrizo.dynamusic.model.Scene;
 import com.marianocarrizo.dynamusic.service.AppShutdown;
 import com.marianocarrizo.dynamusic.service.MusicService;
 import com.marianocarrizo.dynamusic.service.PlaylistManager;
+import com.marianocarrizo.dynamusic.service.ReleaseNotes;
+import com.marianocarrizo.dynamusic.service.UpdateChecker;
 import com.marianocarrizo.dynamusic.service.UpdateManager;
 import com.marianocarrizo.dynamusic.service.playback.PlaybackShutdown;
 import javafx.animation.Animation;
@@ -109,7 +111,13 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     private final FileOpener fileOpener = new FileOpener(
             this::playNow, folder -> libraryPanelController.showFolder(folder),
-            file -> libraryPanelController.reveal(file));
+            file -> libraryPanelController.reveal(file),
+            this::playFolders);
+
+    private void playFolders(List<File> folders) {
+        if (!modeShell.isListen()) modeTabPane.getSelectionModel().select(playlistsTab);
+        playlistPanelController.playFolders(folders);
+    }
 
     @FXML
     public void initialize() {
@@ -439,6 +447,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
+    public void playFolder(File folder) {
+        if (folder != null && folder.isDirectory()) playFolders(List.of(folder));
+    }
+
+    @Override
     public void createPlaylistFromFolder(File folder) {
         playlistPanelController.createFromFolder(folder);
     }
@@ -489,13 +502,28 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         manager.save(sessionConfig);
     }
 
+    /** After an update, shows once what changed since the version the user had. */
+    public void showWhatsNew() {
+        Optional<UpdateChecker.Version> running = UpdateManager.get().currentVersion();
+        if (running.isEmpty()) return;
+        String lastSeen = sessionConfig.getLastSeenVersion();
+        List<ReleaseNotes.Release> notes = ReleaseNotes.toShow(ReleaseNotes.bundled(), running, lastSeen);
+        String current = running.get().toString();
+        if (!current.equals(lastSeen)) {
+            sessionConfig.setLastSeenVersion(current);
+            manager.save(sessionConfig);
+        }
+        if (!notes.isEmpty()) WhatsNewDialog.show(window(), notes);
+    }
+
     public void applySession(SessionConfig cfg) {
         if (cfg == null) return;
         sessionConfig.adoptScenesFrom(cfg);
         sessionConfig.adoptAmbianceIntroductionFrom(cfg);
         sessionConfig.adoptAudioCacheLimitFrom(cfg);
-        sessionConfig.adoptStreamingEngineFrom(cfg);
+        sessionConfig.adoptExclusiveOutputFrom(cfg);
         sessionConfig.adoptSkippedUpdateVersionFrom(cfg);
+        sessionConfig.adoptLastSeenVersionFrom(cfg);
         sessionConfig.adoptAppModeFrom(cfg);
         audioSettingsController.applySaved();
 

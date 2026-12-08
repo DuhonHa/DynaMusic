@@ -319,58 +319,12 @@ class SessionConfigTest {
         assertEquals(CacheLimit.DEFAULT, cfg.getAudioCacheLimit());
     }
 
-    @Test
-    void streamingEngineIsOffForAFreshConfig() {
-        assertFalse(new SessionConfig().isStreamingEngineEnabled());
-    }
 
-    @Test
-    void streamingEngineIsOffWhenTheSessionPredatesIt() {
-        SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
 
-        assertFalse(loaded.isStreamingEngineEnabled());
-    }
 
-    @Test
-    void streamingEngineSurvivesAJsonRoundTrip() {
-        SessionConfig cfg = new SessionConfig();
-        cfg.setStreamingEngineEnabled(true);
 
-        SessionConfig loaded = new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class);
 
-        assertTrue(loaded.isStreamingEngineEnabled());
-    }
 
-    @Test
-    void streamingEngineCanBeTurnedBackOff() {
-        SessionConfig cfg = new SessionConfig();
-        cfg.setStreamingEngineEnabled(true);
-
-        cfg.setStreamingEngineEnabled(false);
-
-        assertFalse(new Gson().fromJson(new Gson().toJson(cfg), SessionConfig.class).isStreamingEngineEnabled());
-    }
-
-    @Test
-    void adoptingCopiesTheLoadedStreamingEngineIntoTheLiveConfig() {
-        SessionConfig loaded = new SessionConfig();
-        loaded.setStreamingEngineEnabled(true);
-        SessionConfig live = new SessionConfig();
-
-        live.adoptStreamingEngineFrom(loaded);
-
-        assertTrue(live.isStreamingEngineEnabled());
-    }
-
-    @Test
-    void savingOtherSettingsDoesNotResetTheStreamingEngine() {
-        SessionConfig cfg = new SessionConfig();
-        cfg.setStreamingEngineEnabled(true);
-
-        cfg.setAudioCacheLimit(CacheLimit.GB_1);
-
-        assertTrue(cfg.isStreamingEngineEnabled());
-    }
 
     @Test
     void exclusiveOutputIsOffForAFreshConfig() {
@@ -379,10 +333,9 @@ class SessionConfigTest {
 
     @Test
     void exclusiveOutputIsOffWhenTheSessionPredatesIt() {
-        SessionConfig loaded = new Gson().fromJson("{\"streamingEngine\":true}", SessionConfig.class);
+        SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
 
         assertFalse(loaded.isExclusiveOutputEnabled());
-        assertTrue(loaded.isStreamingEngineEnabled());
     }
 
     @Test
@@ -406,24 +359,16 @@ class SessionConfigTest {
     }
 
     @Test
-    void adoptingTheStreamingEngineAlsoCopiesExclusiveOutput() {
+    void adoptingCopiesExclusiveOutput() {
         SessionConfig loaded = new SessionConfig();
         loaded.setExclusiveOutputEnabled(true);
         SessionConfig live = new SessionConfig();
 
-        live.adoptStreamingEngineFrom(loaded);
+        live.adoptExclusiveOutputFrom(loaded);
 
         assertTrue(live.isExclusiveOutputEnabled());
     }
 
-    @Test
-    void exclusiveOutputIsIndependentFromTheStreamingEngine() {
-        SessionConfig cfg = new SessionConfig();
-        cfg.setExclusiveOutputEnabled(true);
-
-        assertFalse(cfg.isStreamingEngineEnabled());
-        assertTrue(cfg.isExclusiveOutputEnabled());
-    }
 
     @Test
     void noUpdateIsSkippedForAFreshConfig() {
