@@ -9,6 +9,7 @@ import com.marianocarrizo.dynamusic.service.DataFolderMigration;
 import com.marianocarrizo.dynamusic.service.FfmpegLocator;
 import com.marianocarrizo.dynamusic.service.OpenRequest;
 import com.marianocarrizo.dynamusic.service.SingleInstance;
+import com.marianocarrizo.dynamusic.service.WindowsCommandLine;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -38,7 +39,8 @@ public class MusicServiceStarter extends Application {
 
     @Override
     public void init() {
-        OpenRequest launch = OpenRequest.fromPaths(getParameters().getRaw());
+        OpenRequest launch = OpenRequest.fromPaths(
+                WindowsCommandLine.unicodeArguments(getParameters().getRaw()));
         launchFiles = launch.files();
         boolean runningElsewhere = singleInstance.claim() == SingleInstance.Role.SECONDARY;
         if (runningElsewhere && singleInstance.forward(launch)) System.exit(0);
