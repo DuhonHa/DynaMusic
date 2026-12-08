@@ -117,7 +117,7 @@ public class SessionConfig {
     }
 
     public boolean isStreamingEngineEnabled() {
-        return Boolean.TRUE.equals(streamingEngine);
+        return !Boolean.FALSE.equals(streamingEngine);
     }
 
     public void setStreamingEngineEnabled(boolean enabled) {

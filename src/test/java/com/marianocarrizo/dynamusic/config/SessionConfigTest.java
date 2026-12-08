@@ -320,13 +320,20 @@ class SessionConfigTest {
     }
 
     @Test
-    void streamingEngineIsOffForAFreshConfig() {
-        assertFalse(new SessionConfig().isStreamingEngineEnabled());
+    void streamingEngineIsOnForAFreshConfig() {
+        assertTrue(new SessionConfig().isStreamingEngineEnabled());
     }
 
     @Test
-    void streamingEngineIsOffWhenTheSessionPredatesIt() {
+    void streamingEngineIsOnWhenTheSessionPredatesIt() {
         SessionConfig loaded = new Gson().fromJson("{\"masterVolume\":0.5}", SessionConfig.class);
+
+        assertTrue(loaded.isStreamingEngineEnabled());
+    }
+
+    @Test
+    void streamingEngineStaysOffWhenTheUserTurnedItOff() {
+        SessionConfig loaded = new Gson().fromJson("{\"streamingEngine\":false}", SessionConfig.class);
 
         assertFalse(loaded.isStreamingEngineEnabled());
     }
@@ -419,6 +426,7 @@ class SessionConfigTest {
     @Test
     void exclusiveOutputIsIndependentFromTheStreamingEngine() {
         SessionConfig cfg = new SessionConfig();
+        cfg.setStreamingEngineEnabled(false);
         cfg.setExclusiveOutputEnabled(true);
 
         assertFalse(cfg.isStreamingEngineEnabled());
