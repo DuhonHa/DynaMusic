@@ -78,9 +78,16 @@ class OpenRequestTest {
         File missing = dir.resolve("missing.mp3").toFile();
 
         OpenRequest decoded = OpenRequest.decode(message(OpenRequest.HEADER, notAudio.getAbsolutePath(),
-                missing.getAbsolutePath(), dir.toString(), song.getAbsolutePath())).orElseThrow();
+                missing.getAbsolutePath(), song.getAbsolutePath())).orElseThrow();
 
         assertEquals(List.of(song.getAbsoluteFile()), decoded.files());
+    }
+
+    @Test
+    void keepsFoldersSoTheyCanBeQueued() {
+        OpenRequest decoded = OpenRequest.decode(message(OpenRequest.HEADER, dir.toString())).orElseThrow();
+
+        assertEquals(List.of(dir.toAbsolutePath().normalize().toFile()), decoded.files());
     }
 
     @Test

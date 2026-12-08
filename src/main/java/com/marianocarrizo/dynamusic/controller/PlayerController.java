@@ -109,7 +109,13 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     private final FileOpener fileOpener = new FileOpener(
             this::playNow, folder -> libraryPanelController.showFolder(folder),
-            file -> libraryPanelController.reveal(file));
+            file -> libraryPanelController.reveal(file),
+            this::playFolders);
+
+    private void playFolders(List<File> folders) {
+        if (!modeShell.isListen()) modeTabPane.getSelectionModel().select(playlistsTab);
+        playlistPanelController.playFolders(folders);
+    }
 
     @FXML
     public void initialize() {
@@ -436,6 +442,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override
     public void addToPlaylist(String playlistName, File source) {
         playlistPanelController.addLibraryItem(playlistName, source);
+    }
+
+    @Override
+    public void playFolder(File folder) {
+        if (folder != null && folder.isDirectory()) playFolders(List.of(folder));
     }
 
     @Override
