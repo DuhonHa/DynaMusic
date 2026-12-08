@@ -64,7 +64,7 @@ Your scenes and downloads are stored in `%APPDATA%\DynaMusic` and are not delete
 
 ## Run from source
 
-With JDK 25 and ffmpeg on the PATH:
+With JDK 25 ([Amazon Corretto](https://aws.amazon.com/corretto/), the one used for releases) and ffmpeg on the PATH:
 
 ```bash
 ./mvnw javafx:run

@@ -1,0 +1,8 @@
+## 2.2.0
+- Drop or paste a folder to play it as a queue without saving a playlist. Use "Save as playlist" if you want to keep it.
+- Queues made of several folders show each album's name above its first track.
+- Dropping files on the playlist list offers two choices: play them now, or add them to a playlist.
+- Ctrl+V pastes copied files and folders into the player.
+- Double-clicking a song whose name has Chinese, Japanese or other non-Latin characters now opens and plays it.
+- New audio engine for every song: the old one and the "Streaming engine" option are gone.
+- Exclusive output (bit-perfect) is still available in Audio settings.

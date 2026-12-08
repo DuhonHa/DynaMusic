@@ -20,7 +20,8 @@ class FileOpenerTest {
     private final FileOpener opener = new FileOpener(
             (file, title) -> events.add("play " + file.getName() + " " + title),
             folder -> events.add("folder " + folder.getName()),
-            file -> events.add("reveal " + file.getName()));
+            file -> events.add("reveal " + file.getName()),
+            folders -> events.add("queue " + folders.size()));
 
     @Test
     void aFileIsRevealedThenPlayedWithoutATitle() throws IOException {
@@ -32,12 +33,12 @@ class FileOpenerTest {
     }
 
     @Test
-    void aFolderOnlyBecomesTheLibrary() throws IOException {
+    void aFolderBecomesTheLibraryAndIsQueued() throws IOException {
         File folder = Files.createDirectory(dir.resolve("music")).toFile();
 
         opener.open(List.of(folder));
 
-        assertEquals(List.of("folder music"), events);
+        assertEquals(List.of("folder music", "queue 1"), events);
     }
 
     @Test
