@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** While files are dragged over the track list, lets the user choose: play them, or add them to a playlist. */
 final class DropChoiceOverlay {
 
     private static final PseudoClass TARGETED = PseudoClass.getPseudoClass("targeted");

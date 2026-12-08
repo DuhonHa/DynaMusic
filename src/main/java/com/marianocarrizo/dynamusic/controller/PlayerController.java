@@ -502,7 +502,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         manager.save(sessionConfig);
     }
 
-    /** After an update, shows once what changed since the version the user had. */
     public void showWhatsNew() {
         Optional<UpdateChecker.Version> running = UpdateManager.get().currentVersion();
         if (running.isEmpty()) return;

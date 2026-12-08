@@ -375,7 +375,6 @@ public final class PlaylistPanelController {
         return target == null ? "+  New playlist…" : "+  Add to \"" + target + "\"";
     }
 
-    /** Adds to the selected saved playlist; with none selected, asks for a new one. Never creates one silently. */
     private void addDroppedToPlaylist(List<File> dropped) {
         String target = savedTarget();
         if (target == null) target = promptNewName().orElse(null);

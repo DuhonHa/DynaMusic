@@ -11,10 +11,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * The "what's new" notes bundled with the app, one section per version:
- * a "## 2.2.0" heading followed by "- change" lines.
- */
 public final class ReleaseNotes {
 
     public static final String RESOURCE = "/whats-new.md";
@@ -50,11 +46,6 @@ public final class ReleaseNotes {
         }
     }
 
-    /**
-     * The notes to show on start, newest first: every version after the last one the user saw, up to the running one.
-     * Nothing on a fresh install or a build without a version; only the running version's notes when the user
-     * comes from a version that did not record what it had seen.
-     */
     public static List<Release> toShow(List<Release> all, Optional<Version> running, String lastSeen) {
         if (running.isEmpty() || SessionConfig.FRESH_INSTALL.equals(lastSeen)) return List.of();
         Version current = running.get();
