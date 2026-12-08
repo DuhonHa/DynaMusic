@@ -21,7 +21,7 @@ class StreamingPlanTest {
 
     @Test
     void openingBuildsAReadyPlaybackOverTheStream() {
-        Playback playback = new StreamingPlan(stream, Runnable::run).open();
+        Playback playback = new StreamingPlan(stream, 1.0, null, Runnable::run).open();
 
         assertEquals(PlaybackStatus.READY, playback.getStatus());
         playback.dispose();
@@ -33,7 +33,7 @@ class StreamingPlanTest {
             throw new IllegalStateException("no toolkit");
         };
 
-        assertThrows(IllegalStateException.class, () -> new StreamingPlan(stream, failing).open());
+        assertThrows(IllegalStateException.class, () -> new StreamingPlan(stream, 1.0, null, failing).open());
 
         assertEquals(1, source.closes());
         assertEquals(1, sink.closes());
@@ -41,7 +41,7 @@ class StreamingPlanTest {
 
     @Test
     void discardClosesTheSourceAndTheSink() {
-        new StreamingPlan(stream, Runnable::run).discard();
+        new StreamingPlan(stream, 1.0, null, Runnable::run).discard();
 
         assertEquals(1, source.closes());
         assertEquals(1, sink.closes());

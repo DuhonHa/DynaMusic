@@ -76,10 +76,12 @@ public class SessionConfig {
 
     private String audioCacheLimit;
 
-    private Boolean streamingEngine;
-
     private Boolean exclusiveOutput;
     private String skippedUpdateVersion;
+    private String lastSeenVersion;
+
+    /** Last seen version of a fresh install: there is nothing new to tell on the first start. */
+    public static final String FRESH_INSTALL = "";
 
     private String appMode;
 
@@ -88,6 +90,7 @@ public class SessionConfig {
     public static SessionConfig firstRun() {
         SessionConfig fresh = new SessionConfig();
         fresh.ambianceIntroduced = Boolean.FALSE;
+        fresh.lastSeenVersion = FRESH_INSTALL;
         fresh.appMode = AppMode.LISTEN.storedName();
         return fresh;
     }
@@ -116,14 +119,6 @@ public class SessionConfig {
         audioCacheLimit = other.audioCacheLimit;
     }
 
-    public boolean isStreamingEngineEnabled() {
-        return Boolean.TRUE.equals(streamingEngine);
-    }
-
-    public void setStreamingEngineEnabled(boolean enabled) {
-        streamingEngine = enabled;
-    }
-
     public boolean isExclusiveOutputEnabled() {
         return Boolean.TRUE.equals(exclusiveOutput);
     }
@@ -132,8 +127,7 @@ public class SessionConfig {
         exclusiveOutput = enabled;
     }
 
-    public void adoptStreamingEngineFrom(SessionConfig other) {
-        streamingEngine = other.streamingEngine;
+    public void adoptExclusiveOutputFrom(SessionConfig other) {
         exclusiveOutput = other.exclusiveOutput;
     }
 
@@ -159,6 +153,19 @@ public class SessionConfig {
 
     public void adoptSkippedUpdateVersionFrom(SessionConfig other) {
         skippedUpdateVersion = other.skippedUpdateVersion;
+    }
+
+    /** The version whose notes the user has already seen; {@code ""} on a fresh install, null before this existed. */
+    public String getLastSeenVersion() {
+        return lastSeenVersion;
+    }
+
+    public void setLastSeenVersion(String version) {
+        lastSeenVersion = version;
+    }
+
+    public void adoptLastSeenVersionFrom(SessionConfig other) {
+        lastSeenVersion = other.lastSeenVersion;
     }
 
     public List<Scene> getScenes() {

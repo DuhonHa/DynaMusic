@@ -5,7 +5,6 @@ import com.duhonha.dynamusic.audio.cache.CacheLimit;
 import com.duhonha.dynamusic.audio.cache.LegacyCacheCleanup;
 import com.duhonha.dynamusic.audio.pcm.FfmpegConverter;
 import com.duhonha.dynamusic.audio.pcm.FfmpegProcess;
-import com.duhonha.dynamusic.audio.pcm.JavaSoundConverter;
 import com.duhonha.dynamusic.audio.pcm.StandardGainMeasurer;
 import com.duhonha.dynamusic.service.AppDataFolder;
 import com.duhonha.dynamusic.service.FfmpegLocator;
@@ -36,7 +35,7 @@ public record AudioServices(AudioCache cache, AudioPrep prep, Prefetcher prefetc
             cache.initialize(savedLimit);
             LegacyCacheCleanup.deleteOnce(legacyDirectory, directory);
         });
-        AudioPrep prep = new AudioPrep(cache, new RouteResolver(FfmpegLocator::awaitAvailability), new JavaSoundConverter(),
+        AudioPrep prep = new AudioPrep(cache, new RouteResolver(),
                 new FfmpegConverter(), new StandardGainMeasurer(FfmpegLocator::awaitAvailability),
                 FfmpegLocator::awaitAvailability, Executors.newFixedThreadPool(USER_PREP_THREADS,
                         runnable -> daemon(runnable, "audio-prep", Thread.NORM_PRIORITY)));

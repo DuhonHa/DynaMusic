@@ -9,10 +9,17 @@ import org.junit.jupiter.api.Test;
 class PlaybackSupportTest {
 
     @Test
-    void nativeAndJavaSoundFormatsPlayWithoutFfmpeg() {
-        assertTrue(PlaybackSupport.isPlayable(new File("a.mp3"), false));
+    void pcmFormatsPlayWithoutFfmpeg() {
         assertTrue(PlaybackSupport.isPlayable(new File("a.wav"), false));
+        assertTrue(PlaybackSupport.isPlayable(new File("a.aiff"), false));
         assertTrue(PlaybackSupport.isPlayable(new File("a.flac"), false));
+    }
+
+    @Test
+    void compressedFormatsNeedFfmpeg() {
+        assertFalse(PlaybackSupport.isPlayable(new File("a.mp3"), false));
+        assertFalse(PlaybackSupport.isPlayable(new File("a.m4a"), false));
+        assertTrue(PlaybackSupport.isPlayable(new File("a.mp3"), true));
     }
 
     @Test

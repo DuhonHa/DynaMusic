@@ -15,7 +15,6 @@ import com.duhonha.dynamusic.service.playback.Playback;
 import com.duhonha.dynamusic.service.playback.PlaybackPlan;
 import com.duhonha.dynamusic.service.playback.PlaybackRouter;
 import com.duhonha.dynamusic.service.playback.PlaybackStatus;
-import com.duhonha.dynamusic.service.playback.PlaybackUse;
 import com.duhonha.dynamusic.service.playback.ResumePoint;
 import com.duhonha.dynamusic.tags.TrackTagStore;
 import javafx.application.Platform;
@@ -107,7 +106,6 @@ public class MusicService {
     private final TrackQualityStore quality = new TrackQualityStore(Platform::runLater);
     private final AudioServices audio;
     private final PlaybackRouter engines;
-    private volatile boolean streamingEnabled;
     private volatile boolean exclusiveEnabled;
     private final PendingLoads pending = new PendingLoads(System::currentTimeMillis);
     private final PauseTransition expiryRefresh = new PauseTransition(
@@ -166,7 +164,7 @@ public class MusicService {
         this.audio = audio;
         this.deviceWatcher = OutputDeviceWatcher.every(outputDevice,
                 () -> Platform.runLater(this::scheduleOutputSwitch));
-        this.engines = PlaybackRouter.standard(audio.prep(), () -> streamingEnabled, () -> exclusiveEnabled,
+        this.engines = PlaybackRouter.standard(audio.prep(), () -> exclusiveEnabled,
                 Platform::runLater);
         this.players = new HashMap<>();
         this.trackFiles = new EnumMap<>(TrackType.class);
@@ -305,12 +303,6 @@ public class MusicService {
     private void finishPending(int ticket) {
         pending.finish(ticket);
         notifyPlaybackChanged();
-    }
-
-    public void setStreamingEngineEnabled(boolean enabled) {
-        if (streamingEnabled == enabled) return;
-        streamingEnabled = enabled;
-        scheduleOutputSwitch();
     }
 
     public void setExclusiveOutputEnabled(boolean enabled) {
@@ -515,7 +507,7 @@ public class MusicService {
                 ? beginPending(NowPlayingSource.MOOD, type, file, null) : PendingLoads.NO_TICKET;
 
         requestMetadata(file);
-        engines.plan(file, PlaybackUse.MOOD).whenComplete((plan, error) -> Platform.runLater(() -> {
+        engines.plan(file).whenComplete((plan, error) -> Platform.runLater(() -> {
             if (loadSeq.getOrDefault(type, 0) != seq) {
                 finishPending(pendingTicket);
                 return;
@@ -698,7 +690,7 @@ public class MusicService {
 
         final int pendingTicket = beginPending(NowPlayingSource.PREVIEW, null, file, null);
         requestMetadata(file);
-        engines.plan(file, PlaybackUse.LISTEN).whenComplete((plan, error) -> Platform.runLater(
+        engines.plan(file).whenComplete((plan, error) -> Platform.runLater(
                 () -> openPreviewPlayer(file, plan, error, ticket, pendingTicket, resume)));
         return true;
     }
@@ -936,7 +928,7 @@ public class MusicService {
         playlistPendingTicket = beginPending(NowPlayingSource.PLAYLIST, null, file, null);
 
         requestMetadata(file);
-        playlistPrep = engines.plan(file, PlaybackUse.LISTEN);
+        playlistPrep = engines.plan(file);
         playlistPrep.whenComplete((plan, error) -> Platform.runLater(() -> {
             if (error != null) {
                 System.err.println("No se pudo cargar la pista de playlist: " + error.getMessage());
@@ -950,11 +942,7 @@ public class MusicService {
     public void prefetch(File next) {
         final int ticket = ++prefetchTicket;
         final CompletableFuture<PlaybackPlan> afterCurrent = playlistPrep;
-        engines.streamsAsync(next).whenComplete((streams, error) -> Platform.runLater(() -> {
-            if (ticket != prefetchTicket) return;
-            if (Boolean.TRUE.equals(streams)) audio.prefetcher().cancel();
-            else audio.prefetcher().schedule(next, afterCurrent);
-        }));
+        if (ticket == prefetchTicket) audio.prefetcher().schedule(next, afterCurrent);
     }
 
     public AudioServices audio() {
@@ -1150,7 +1138,7 @@ public class MusicService {
         final int pendingTicket = beginPending(NowPlayingSource.ON_DEMAND, null, file, title);
 
         requestMetadata(file);
-        engines.plan(file, PlaybackUse.LISTEN).whenComplete((plan, error) -> Platform.runLater(
+        engines.plan(file).whenComplete((plan, error) -> Platform.runLater(
                 () -> openOnDemandPlayer(file, title, onStarted, plan, error, seq, pendingTicket, resume)));
     }
 

@@ -4,6 +4,7 @@ import com.duhonha.dynamusic.audio.stream.OutputStatus;
 import com.duhonha.dynamusic.audio.stream.PcmOutput;
 import com.duhonha.dynamusic.audio.stream.PcmSink;
 import com.duhonha.dynamusic.audio.stream.PcmSource;
+import com.duhonha.dynamusic.audio.stream.SpectrumTap;
 import com.duhonha.dynamusic.service.AudioAnalyzer;
 import java.util.concurrent.Executor;
 import javafx.beans.property.DoubleProperty;
@@ -20,6 +21,7 @@ public final class StreamingPlayback implements Playback {
 
     private final Executor fx;
     private final StreamWorker worker;
+    private final SpectrumTap spectrum;
     private final Thread thread;
     private final double sourceRate;
     private final long totalFrames;
@@ -41,7 +43,8 @@ public final class StreamingPlayback implements Playback {
         this.totalFrames = source.totalFrames();
         PcmOutput pcmOutput = new PcmOutput(sink, source.format(), sourceRate, DEFAULT_VOLUME);
         this.sinkOutput = sink.status();
-        this.worker = new StreamWorker(source, pcmOutput, new Bridge());
+        this.spectrum = new SpectrumTap(source.format());
+        this.worker = new StreamWorker(source, pcmOutput, new Bridge(), spectrum);
         this.thread = new Thread(worker, THREAD_NAME);
         publishOutput();
         volume.addListener((observable, previous, next) -> {
@@ -178,10 +181,12 @@ public final class StreamingPlayback implements Playback {
 
     @Override
     public void attachSpectrum(AudioAnalyzer analyzer) {
+        spectrum.setListener(analyzer::process);
     }
 
     @Override
     public void detachSpectrum() {
+        spectrum.setListener(null);
     }
 
     private boolean isUsable() {

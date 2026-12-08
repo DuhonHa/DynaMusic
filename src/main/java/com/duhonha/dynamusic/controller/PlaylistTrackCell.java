@@ -45,6 +45,8 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
     private final Label title = new Label();
     private final Label album = new Label();
     private final HBox row = new HBox(8);
+    private final Label section = new Label();
+    private final VBox content = new VBox(6, section, row);
 
     PlaylistTrackCell(Host host, FileTrackMenuItems.Host menuHost) {
         this.host = host;
@@ -79,7 +81,10 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
         album.setText(item.album());
         album.setVisible(item.hasAlbum());
         album.setManaged(item.hasAlbum());
-        setGraphic(row);
+        section.setText(item.section());
+        section.setVisible(item.startsSection());
+        section.setManaged(item.startsSection());
+        setGraphic(content);
         setContextMenu(menu);
         if (playback.isCurrent()) getStyleClass().add(NOW_PLAYING_STYLE);
     }
@@ -89,6 +94,7 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
         marker.setMinWidth(MARKER_WIDTH);
         title.getStyleClass().add("playlist-row-title");
         album.getStyleClass().add("playlist-row-album");
+        section.getStyleClass().add("playlist-row-section");
         VBox text = new VBox(1, title, album);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getChildren().addAll(marker, text);

@@ -9,6 +9,7 @@ import com.duhonha.dynamusic.service.DataFolderMigration;
 import com.duhonha.dynamusic.service.FfmpegLocator;
 import com.duhonha.dynamusic.service.OpenRequest;
 import com.duhonha.dynamusic.service.SingleInstance;
+import com.duhonha.dynamusic.service.WindowsCommandLine;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -38,7 +39,8 @@ public class MusicServiceStarter extends Application {
 
     @Override
     public void init() {
-        OpenRequest launch = OpenRequest.fromPaths(getParameters().getRaw());
+        OpenRequest launch = OpenRequest.fromPaths(
+                WindowsCommandLine.unicodeArguments(getParameters().getRaw()));
         launchFiles = launch.files();
         boolean runningElsewhere = singleInstance.claim() == SingleInstance.Role.SECONDARY;
         if (runningElsewhere && singleInstance.forward(launch)) System.exit(0);
@@ -172,6 +174,7 @@ public class MusicServiceStarter extends Application {
         stage.show();
 
         Platform.runLater(() -> controller.openFiles(launchFiles));
+        Platform.runLater(controller::showWhatsNew);
         singleInstance.listen(request -> Platform.runLater(() -> {
             bringToFront(stage);
             controller.openFiles(request.files());

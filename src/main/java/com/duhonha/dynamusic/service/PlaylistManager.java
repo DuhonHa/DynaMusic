@@ -358,6 +358,17 @@ public class PlaylistManager {
         if (shuffle) buildShuffledOrder();
     }
 
+    /** Turns the temporary queue into a saved playlist without interrupting what is playing. */
+    public Optional<String> saveTransient(String preferredName) {
+        if (!transientActive || activePlaylist == null) return Optional.empty();
+        Playlist saved = createPlaylist(preferredName);
+        for (int copy = 2; saved == null; copy++) saved = createPlaylist(preferredName.trim() + " (" + copy + ")");
+        saved.getItems().addAll(activePlaylist.getItems());
+        activePlaylist = saved;
+        transientActive = false;
+        return Optional.of(saved.getName());
+    }
+
     public boolean isTransientActive() {
         return transientActive;
     }

@@ -41,15 +41,9 @@ class AudioPrepTest {
         return thread;
     });
     private boolean ffmpeg = true;
-    private boolean javaSoundFails;
     private boolean blockConversion;
     private boolean nativeMeasurable = true;
 
-    private final PcmConverter javaSound = (source, target) -> {
-        conversions.incrementAndGet();
-        if (javaSoundFails) throw new IOException("jflac failed");
-        write(target);
-    };
     private final PcmConverter ffmpegConverter = (source, target) -> {
         conversions.incrementAndGet();
         if (blockConversion) await();
@@ -90,8 +84,12 @@ class AudioPrepTest {
         AudioCache cache = new AudioCache(dir.resolve("cache"), CacheLimit.GB_1, System::currentTimeMillis,
                 AudioCache.filesystemDeleter(), flush -> { });
         cache.initialize();
-        return new AudioPrep(cache, new RouteResolver(() -> ffmpeg), javaSound, ffmpegConverter, gains,
+        return new AudioPrep(cache, new RouteResolver(), ffmpegConverter, gains,
                 () -> ffmpeg, Runnable::run);
+    }
+
+    private File pcm(String name) throws IOException {
+        return Files.write(dir.resolve(name), AudioFixtures.wav(16, 44100, 2, false)).toFile();
     }
 
     private File file(String name) throws IOException {
@@ -115,9 +113,9 @@ class AudioPrepTest {
     }
 
     @Test
-    void nativeFormatsPlayFromTheOriginalFileWithAMeasuredCachedGain() throws Exception {
+    void streamablePcmPlaysFromTheOriginalFileWithAMeasuredCachedGain() throws Exception {
         AudioPrep prep = prep();
-        File mp3 = file("a.mp3");
+        File mp3 = pcm("a.wav");
 
         PreparedAudio first = prep.prepare(mp3).get();
         PreparedAudio second = prep.prepare(mp3).get();
@@ -133,7 +131,7 @@ class AudioPrepTest {
     void unmeasurableNativeFilesUseTheFallbackGainWithoutCachingIt() throws Exception {
         nativeMeasurable = false;
         AudioPrep prep = prep();
-        File mp3 = file("a.mp3");
+        File mp3 = pcm("a.wav");
 
         assertEquals(AudioPrep.FALLBACK_GAIN, prep.prepare(mp3).get().gain());
         nativeMeasurable = true;
@@ -147,7 +145,7 @@ class AudioPrepTest {
         AudioCache cache = new AudioCache(dir.resolve("cache"), CacheLimit.GB_1, System::currentTimeMillis,
                 AudioCache.filesystemDeleter(), flush -> { });
         cache.initialize();
-        AudioPrep prep = new AudioPrep(cache, new RouteResolver(() -> true), javaSound, ffmpegConverter, gains,
+        AudioPrep prep = new AudioPrep(cache, new RouteResolver(), ffmpegConverter, gains,
                 () -> true, background);
         File ogg = file("a.ogg");
 
@@ -162,7 +160,6 @@ class AudioPrepTest {
 
     @Test
     void sharedFailureIsSeenByEveryCallerAndAllowsARetry() throws Exception {
-        javaSoundFails = false;
         ffmpeg = false;
         AudioPrep prep = prep();
         File ogg = file("a.ogg");
@@ -177,31 +174,21 @@ class AudioPrepTest {
     }
 
     @Test
-    void ffmpegFormatsAreUnplayableWithoutFfmpegButFlacAndMp3StillPlay() throws Exception {
+    void withoutFfmpegOnlyStreamablePcmPlays() throws Exception {
         ffmpeg = false;
         AudioPrep prep = prep();
 
-        CompletionException failure = assertThrows(CompletionException.class, () -> prep.prepare(file("a.opus")).join());
+        CompletionException opus = assertThrows(CompletionException.class, () -> prep.prepare(file("a.opus")).join());
+        CompletionException mp3 = assertThrows(CompletionException.class, () -> prep.prepare(file("a.mp3")).join());
 
-        assertTrue(failure.getCause().getMessage().startsWith("OPUS"));
-        assertEquals(MEASURED_GAIN, prep.prepare(file("a.flac")).get().gain());
-        assertEquals(0.6, prep.prepare(file("a.mp3")).get().gain());
+        assertTrue(opus.getCause().getMessage().startsWith("OPUS"));
+        assertTrue(mp3.getCause().getMessage().startsWith("MP3"));
+        assertEquals(0.6, prep.prepare(pcm("a.wav")).get().gain());
     }
 
-    @Test
-    void flacFallsBackToFfmpegWhenTheJavaDecoderFails() throws Exception {
-        javaSoundFails = true;
-        AudioPrep prep = prep();
-
-        PreparedAudio prepared = prep.prepare(file("a.flac")).get();
-
-        assertEquals(2, conversions.get());
-        assertEquals(MEASURED_GAIN, prepared.gain());
-    }
 
     @Test
-    void flacFailureWithoutFfmpegIsUnplayableAndLeavesNoEntry() throws Exception {
-        javaSoundFails = true;
+    void unreadableFlacWithoutFfmpegIsUnplayableAndLeavesNoEntry() throws Exception {
         ffmpeg = false;
         AudioPrep prep = prep();
         File flac = file("a.flac");
