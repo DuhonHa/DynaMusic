@@ -223,6 +223,20 @@
 .dialog-pane > .button-bar > .container {
     -fx-background-color: transparent;
 }
+.whats-new-scroll,
+.whats-new-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+.whats-new-version {
+    -fx-text-fill: -mood-accent;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.whats-new-change {
+    -fx-text-fill: #e0e0e0;
+    -fx-font-size: 13px;
+}
 .check-box .box {
     -fx-background-color: #3a3a43;
     -fx-background-radius: 0;

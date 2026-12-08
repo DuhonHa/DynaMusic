@@ -174,6 +174,7 @@ public class MusicServiceStarter extends Application {
         stage.show();
 
         Platform.runLater(() -> controller.openFiles(launchFiles));
+        Platform.runLater(controller::showWhatsNew);
         singleInstance.listen(request -> Platform.runLater(() -> {
             bringToFront(stage);
             controller.openFiles(request.files());

@@ -59,6 +59,11 @@ public final class UpdateManager {
         this.api = api;
     }
 
+    /** The version of this build; empty when run from source. */
+    public Optional<Version> currentVersion() {
+        return current;
+    }
+
     public boolean isEnabled() {
         return current.isPresent() && YtDlpManager.isWindows(osName);
     }
