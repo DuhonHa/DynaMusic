@@ -76,8 +76,6 @@ public class SessionConfig {
 
     private String audioCacheLimit;
 
-    private Boolean streamingEngine;
-
     private Boolean exclusiveOutput;
     private String skippedUpdateVersion;
 
@@ -116,14 +114,6 @@ public class SessionConfig {
         audioCacheLimit = other.audioCacheLimit;
     }
 
-    public boolean isStreamingEngineEnabled() {
-        return !Boolean.FALSE.equals(streamingEngine);
-    }
-
-    public void setStreamingEngineEnabled(boolean enabled) {
-        streamingEngine = enabled;
-    }
-
     public boolean isExclusiveOutputEnabled() {
         return Boolean.TRUE.equals(exclusiveOutput);
     }
@@ -132,8 +122,7 @@ public class SessionConfig {
         exclusiveOutput = enabled;
     }
 
-    public void adoptStreamingEngineFrom(SessionConfig other) {
-        streamingEngine = other.streamingEngine;
+    public void adoptExclusiveOutputFrom(SessionConfig other) {
         exclusiveOutput = other.exclusiveOutput;
     }
 

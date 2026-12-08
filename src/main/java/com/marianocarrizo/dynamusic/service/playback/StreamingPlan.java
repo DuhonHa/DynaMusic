@@ -5,9 +5,7 @@ import java.io.File;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 
-public record StreamingPlan(PcmStream stream, Executor fx) implements PlaybackPlan {
-
-    static final double UNITY_GAIN = 1.0;
+public record StreamingPlan(PcmStream stream, double gain, File playable, Executor fx) implements PlaybackPlan {
 
     @Override
     public Playback open() {
@@ -20,13 +18,8 @@ public record StreamingPlan(PcmStream stream, Executor fx) implements PlaybackPl
     }
 
     @Override
-    public double gain() {
-        return UNITY_GAIN;
-    }
-
-    @Override
     public Optional<File> held() {
-        return Optional.empty();
+        return Optional.ofNullable(playable);
     }
 
     @Override

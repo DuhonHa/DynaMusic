@@ -505,7 +505,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         sessionConfig.adoptScenesFrom(cfg);
         sessionConfig.adoptAmbianceIntroductionFrom(cfg);
         sessionConfig.adoptAudioCacheLimitFrom(cfg);
-        sessionConfig.adoptStreamingEngineFrom(cfg);
+        sessionConfig.adoptExclusiveOutputFrom(cfg);
         sessionConfig.adoptSkippedUpdateVersionFrom(cfg);
         sessionConfig.adoptAppModeFrom(cfg);
         audioSettingsController.applySaved();

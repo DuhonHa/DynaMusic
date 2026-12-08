@@ -44,7 +44,7 @@ class PrefetcherTest {
         AudioCache cache = new AudioCache(dir.resolve("cache"), CacheLimit.GB_1, System::currentTimeMillis,
                 AudioCache.filesystemDeleter(), flush -> { });
         cache.initialize();
-        return new AudioPrep(cache, new RouteResolver(() -> true), converter, converter, gains, () -> true,
+        return new AudioPrep(cache, new RouteResolver(), converter, gains, () -> true,
                 Runnable::run);
     }
 

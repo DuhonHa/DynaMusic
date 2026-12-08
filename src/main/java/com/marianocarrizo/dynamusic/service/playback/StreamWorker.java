@@ -3,6 +3,7 @@ package com.marianocarrizo.dynamusic.service.playback;
 import com.marianocarrizo.dynamusic.audio.stream.OutputStatus;
 import com.marianocarrizo.dynamusic.audio.stream.PcmOutput;
 import com.marianocarrizo.dynamusic.audio.stream.PcmSource;
+import com.marianocarrizo.dynamusic.audio.stream.SpectrumTap;
 import java.io.IOException;
 import javax.sound.sampled.AudioFormat;
 
@@ -15,6 +16,7 @@ final class StreamWorker implements Runnable {
     private final PcmSource source;
     private final PcmOutput output;
     private final StreamListener listener;
+    private final SpectrumTap spectrum;
     private final byte[] buffer;
     private final Object lock = new Object();
     private boolean wantPlaying;
@@ -29,9 +31,14 @@ final class StreamWorker implements Runnable {
     private OutputStatus postedOutput;
 
     StreamWorker(PcmSource source, PcmOutput output, StreamListener listener) {
+        this(source, output, listener, new SpectrumTap(source.format()));
+    }
+
+    StreamWorker(PcmSource source, PcmOutput output, StreamListener listener, SpectrumTap spectrum) {
         this.source = source;
         this.output = output;
         this.listener = listener;
+        this.spectrum = spectrum;
         AudioFormat format = source.format();
         int blockFrames = Math.max(1, (int) Math.round(format.getSampleRate() * BLOCK_SECONDS));
         this.buffer = new byte[blockFrames * format.getFrameSize()];
@@ -128,6 +135,7 @@ final class StreamWorker implements Runnable {
         output.seek(frame);
         if (!play) output.release();
         source.seekToFrame(frame);
+        spectrum.restart(frame);
         resumeFrame = NO_SEEK;
         running = false;
         ended = false;
@@ -151,6 +159,7 @@ final class StreamWorker implements Runnable {
         long frame = resumeFrame;
         resumeFrame = NO_SEEK;
         source.seekToFrame(frame);
+        spectrum.restart(frame);
     }
 
     private void pump() throws IOException {
@@ -160,7 +169,9 @@ final class StreamWorker implements Runnable {
             return;
         }
         if (count <= 0) return;
+        spectrum.accept(buffer, count);
         output.write(buffer, count);
+        spectrum.deliverUpTo(output.seconds());
         postOutput();
         if (Math.abs(output.seconds() - postedSeconds) >= POSITION_STEP_SECONDS) postPosition();
     }
