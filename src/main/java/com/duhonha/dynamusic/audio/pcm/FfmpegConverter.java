@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -35,10 +36,12 @@ public final class FfmpegConverter implements PcmConverter {
     }
 
     static List<String> arguments(String executable, File source, Path targetWav) {
-        return List.of(executable, "-hide_banner", "-nostdin", "-v", "error", "-y",
-                "-i", source.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
+        List<String> command = new ArrayList<>(List.of(executable, "-hide_banner", "-nostdin", "-v", "error", "-y"));
+        command.addAll(FfmpegInput.localFile(source.getPath()));
+        command.addAll(List.of("-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
                 "-fflags", "+bitexact", "-af", sampleRateFilter(), "-c:a", codecFor(source),
-                "-f", AudioFormat.WAV.primaryExtension(), targetWav.toString());
+                "-f", AudioFormat.WAV.primaryExtension(), targetWav.toString()));
+        return List.copyOf(command);
     }
 
     static String codecFor(File source) {

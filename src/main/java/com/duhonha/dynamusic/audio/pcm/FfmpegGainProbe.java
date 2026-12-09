@@ -4,6 +4,7 @@ import com.duhonha.dynamusic.service.FfmpegLocator;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class FfmpegGainProbe {
@@ -29,7 +30,9 @@ public final class FfmpegGainProbe {
     }
 
     static List<String> arguments(String executable, File source) {
-        return List.of(executable, "-hide_banner", "-nostdin", "-v", "error",
-                "-i", source.getPath(), "-map", "0:a:0", "-vn", "-ac", "2", "-ar", "22050", "-f", "s16le", "-");
+        List<String> command = new ArrayList<>(List.of(executable, "-hide_banner", "-nostdin", "-v", "error"));
+        command.addAll(FfmpegInput.localFile(source.getPath()));
+        command.addAll(List.of("-map", "0:a:0", "-vn", "-ac", "2", "-ar", "22050", "-f", "s16le", "-"));
+        return List.copyOf(command);
     }
 }
