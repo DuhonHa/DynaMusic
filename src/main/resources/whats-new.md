@@ -1,3 +1,6 @@
+## 2.2.1
+- Fixed a click when skipping, pausing or moving to the next track.
+
 ## 2.2.0
 - Drop or paste a folder to play it as a queue without saving a playlist. Use "Save as playlist" if you want to keep it.
 - Queues made of several folders show each album's name above its first track.
