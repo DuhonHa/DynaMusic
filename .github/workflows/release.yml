@@ -95,7 +95,7 @@ jobs:
           & jpackage --type app-image `
             --name DynaMusic `
             --app-version $env:APP_VERSION `
-            --vendor duhonha `
+            --vendor DuhonHa `
             --icon icon.ico `
             --module-path $modulePath `
             --module com.duhonha.dynamusic/com.duhonha.dynamusic.MusicServiceStarter `
