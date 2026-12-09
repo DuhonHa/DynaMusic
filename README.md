@@ -87,3 +87,5 @@ DynaMusic is free and open source. If it helps your games, you can buy me a coff
 ## License
 
 [Apache 2.0](LICENSE)
+
+The installer bundles an FFmpeg build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), licensed under the [GPL](https://www.gnu.org/licenses/gpl-3.0.html). Its license ships next to `ffmpeg.exe`, and the exact build used is the `FFMPEG_URL` in [release.yml](.github/workflows/release.yml). Its file name includes the [FFmpeg](https://github.com/FFmpeg/FFmpeg) source commit (for example, `n8.1.3-9-g29e619e767` is commit `29e619e767`), and the build scripts are in BtbN/FFmpeg-Builds.

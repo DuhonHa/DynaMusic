@@ -1,0 +1,9 @@
+DynaMusic
+Copyright 2025-2026 DuhonHa
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Windows installer bundles FFmpeg (https://ffmpeg.org), built by
+BtbN/FFmpeg-Builds (https://github.com/BtbN/FFmpeg-Builds) and licensed
+under the GNU General Public License. FFmpeg's license is installed next
+to ffmpeg.exe.
