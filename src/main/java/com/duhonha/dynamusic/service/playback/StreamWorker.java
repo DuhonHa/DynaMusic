@@ -17,7 +17,9 @@ final class StreamWorker implements Runnable {
     private final PcmOutput output;
     private final StreamListener listener;
     private final SpectrumTap spectrum;
-    private final byte[] buffer;
+    private byte[] buffer;
+    private byte[] held;
+    private int heldLength;
     private final Object lock = new Object();
     private boolean wantPlaying;
     private boolean closing;
@@ -42,6 +44,7 @@ final class StreamWorker implements Runnable {
         AudioFormat format = source.format();
         int blockFrames = Math.max(1, (int) Math.round(format.getSampleRate() * BLOCK_SECONDS));
         this.buffer = new byte[blockFrames * format.getFrameSize()];
+        this.held = new byte[buffer.length];
     }
 
     void play() {
@@ -104,7 +107,10 @@ final class StreamWorker implements Runnable {
             long seek;
             boolean play;
             synchronized (lock) {
-                if (!awaitWork()) return;
+                if (!awaitWork()) {
+                    fadeOut();
+                    return;
+                }
                 seek = seekFrame;
                 seekFrame = NO_SEEK;
                 play = wantPlaying;
@@ -132,6 +138,8 @@ final class StreamWorker implements Runnable {
     }
 
     private void applySeek(long frame, boolean play) throws IOException {
+        if (play) heldLength = 0;
+        else fadeOut();
         output.seek(frame);
         if (!play) output.release();
         source.seekToFrame(frame);
@@ -148,6 +156,7 @@ final class StreamWorker implements Runnable {
             output.start();
             postOutput();
         } else {
+            fadeOut();
             long playedFrame = output.pause();
             if (!ended) resumeFrame = playedFrame;
         }
@@ -170,18 +179,32 @@ final class StreamWorker implements Runnable {
         }
         if (count <= 0) return;
         spectrum.accept(buffer, count);
-        output.write(buffer, count);
+        if (heldLength > 0) output.write(held, heldLength);
+        byte[] next = held;
+        held = buffer;
+        buffer = next;
+        heldLength = count;
         spectrum.deliverUpTo(output.seconds());
         postOutput();
         if (Math.abs(output.seconds() - postedSeconds) >= POSITION_STEP_SECONDS) postPosition();
     }
 
     private void finishStream() {
+        if (heldLength > 0) output.writeLast(held, heldLength);
+        heldLength = 0;
         output.drain();
         output.release();
         ended = true;
         postPosition();
         listener.ended(generation);
+    }
+
+    private void fadeOut() {
+        int length = heldLength;
+        heldLength = 0;
+        if (!running || ended || length == 0) return;
+        output.writeFadingOut(held, length);
+        output.drain();
     }
 
     private void postPosition() {

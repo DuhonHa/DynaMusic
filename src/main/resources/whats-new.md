@@ -1,3 +1,8 @@
+## 2.2.1
+- Fixed a click when skipping, pausing or moving to the next track.
+- Pausing now stops the music right away, without the loud pop at the end.
+- M4A songs that showed "No audio output can play" play again.
+
 ## 2.2.0
 - Drop or paste a folder to play it as a queue without saving a playlist. Use "Save as playlist" if you want to keep it.
 - Queues made of several folders show each album's name above its first track.

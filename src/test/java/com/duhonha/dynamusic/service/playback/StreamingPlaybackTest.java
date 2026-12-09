@@ -138,7 +138,7 @@ class StreamingPlaybackTest {
         await(() -> ends.get() == 1);
 
         byte[] written = sink.bytes();
-        assertEquals(CONSTANT_SAMPLE / 2, sampleAt(written, written.length / 2 - 2));
+        assertEquals(CONSTANT_SAMPLE / 2, sampleAt(written, written.length / 4));
     }
 
     @Test
@@ -153,7 +153,7 @@ class StreamingPlaybackTest {
         await(() -> ends.get() == 2);
 
         byte[] written = sink.bytes();
-        assertEquals(CONSTANT_SAMPLE / 4, sampleAt(written, written.length / 2 - 2));
+        assertEquals(CONSTANT_SAMPLE / 4, sampleAt(written, written.length / 4));
     }
 
     @Test
@@ -166,9 +166,12 @@ class StreamingPlaybackTest {
         settle();
 
         int rampBytes = (RAMP_FRAMES + 1) * FRAME_BYTES;
+        int fadeBytes = RAMP_FRAMES * FRAME_BYTES;
         byte[] written = sink.bytes();
         assertEquals(pcm.length, written.length);
-        assertArrayEquals(Arrays.copyOfRange(pcm, rampBytes, pcm.length), Arrays.copyOfRange(written, rampBytes, pcm.length));
+        assertArrayEquals(Arrays.copyOfRange(pcm, rampBytes, pcm.length - fadeBytes),
+                Arrays.copyOfRange(written, rampBytes, pcm.length - fadeBytes));
+        assertEquals(0, sampleAt(written, written.length / 2 - 1));
         assertEquals(1, ends.get());
         assertEquals(1, sink.drains());
         assertEquals(PlaybackStatus.PLAYING, playback.getStatus());
@@ -200,11 +203,12 @@ class StreamingPlaybackTest {
         await(() -> ends.get() == 1);
         int tailFrames = TOTAL_FRAMES - 22050;
         int rampBytes = (RAMP_FRAMES + 1) * FRAME_BYTES;
+        int fadeBytes = RAMP_FRAMES * FRAME_BYTES;
         byte[] expectedTail = Arrays.copyOfRange(pcm, 22050 * FRAME_BYTES, pcm.length);
         byte[] written = sink.bytes();
         assertEquals(tailFrames * FRAME_BYTES, written.length);
-        assertArrayEquals(Arrays.copyOfRange(expectedTail, rampBytes, expectedTail.length),
-                Arrays.copyOfRange(written, rampBytes, written.length));
+        assertArrayEquals(Arrays.copyOfRange(expectedTail, rampBytes, expectedTail.length - fadeBytes),
+                Arrays.copyOfRange(written, rampBytes, written.length - fadeBytes));
     }
 
     @Test
@@ -332,6 +336,59 @@ class StreamingPlaybackTest {
         assertEquals(1, sink.closes());
         assertEquals(0, errors.get());
         assertEquals(PlaybackStatus.DISPOSED, playback.getStatus());
+    }
+
+    @Test
+    void disposeDuringPlaybackFadesToSilenceBeforeClosing() throws Exception {
+        open(constantPcm(TOTAL_FRAMES * 4, CONSTANT_SAMPLE));
+        CountDownLatch gate = new CountDownLatch(1);
+        sink.blockWrites(gate);
+        playback.play();
+        await(() -> sink.writeAttempts() >= 1);
+
+        playback.dispose();
+        gate.countDown();
+
+        assertTrue(playback.awaitTermination(TIMEOUT_MILLIS));
+        byte[] written = sink.bytes();
+        int samples = written.length / 2;
+        assertEquals(0, sampleAt(written, samples - 1));
+        int midFade = sampleAt(written, samples - RAMP_FRAMES);
+        assertTrue(midFade > 0 && midFade < CONSTANT_SAMPLE / 2 + 10, "mid fade " + midFade);
+        assertEquals(1, sink.drains());
+        assertEquals(1, sink.closes());
+    }
+
+    @Test
+    void aVolumeRestoredRightAfterStoppingNeverReachesTheLastSamples() throws Exception {
+        open(constantPcm(TOTAL_FRAMES * 4, CONSTANT_SAMPLE));
+        playback.setVolume(0.0);
+        CountDownLatch gate = new CountDownLatch(1);
+        sink.blockWrites(gate);
+        playback.play();
+        await(() -> sink.writeAttempts() >= 1);
+
+        playback.dispose();
+        playback.setVolume(1.0);
+        gate.countDown();
+
+        assertTrue(playback.awaitTermination(TIMEOUT_MILLIS));
+        byte[] written = sink.bytes();
+        for (int i = 0; i < written.length / 2; i++) {
+            assertEquals(0, sampleAt(written, i), "sample " + i);
+        }
+    }
+
+    @Test
+    void aVolumeChosenWhilePausedAppliesWhenPlaybackResumes() throws Exception {
+        open(constantPcm(TOTAL_FRAMES, CONSTANT_SAMPLE));
+        playback.setVolume(0.5);
+
+        playback.play();
+        await(() -> ends.get() == 1);
+
+        byte[] written = sink.bytes();
+        assertEquals(CONSTANT_SAMPLE / 2, sampleAt(written, written.length / 4));
     }
 
     @Test
