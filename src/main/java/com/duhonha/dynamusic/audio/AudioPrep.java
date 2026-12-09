@@ -86,7 +86,7 @@ public final class AudioPrep {
     }
 
     private PreparedAudio run(File file, CacheKey key) {
-        Optional<AudioCache.CachedAudio> hit = cache.lookup(key);
+        Optional<AudioCache.CachedAudio> hit = cache.lookup(key).filter(found -> playableFrom(found, file));
         if (hit.isPresent()) {
             return new PreparedAudio(hit.get().wav().map(Path::toFile).orElse(file), hit.get().gain());
         }
@@ -96,6 +96,11 @@ public final class AudioPrep {
             case NATIVE -> prepareNative(file, key);
             case FFMPEG -> convertWithFfmpeg(file, key);
         };
+    }
+
+    private static boolean playableFrom(AudioCache.CachedAudio found, File file) {
+        if (found.wav().isPresent()) return true;
+        return AudioFormat.fromFile(file).map(AudioFormat::route).orElse(PlaybackRoute.NATIVE) == PlaybackRoute.NATIVE;
     }
 
     private PreparedAudio prepareNative(File file, CacheKey key) {

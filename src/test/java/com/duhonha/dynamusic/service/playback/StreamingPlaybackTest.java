@@ -360,6 +360,38 @@ class StreamingPlaybackTest {
     }
 
     @Test
+    void aVolumeRestoredRightAfterStoppingNeverReachesTheLastSamples() throws Exception {
+        open(constantPcm(TOTAL_FRAMES * 4, CONSTANT_SAMPLE));
+        playback.setVolume(0.0);
+        CountDownLatch gate = new CountDownLatch(1);
+        sink.blockWrites(gate);
+        playback.play();
+        await(() -> sink.writeAttempts() >= 1);
+
+        playback.dispose();
+        playback.setVolume(1.0);
+        gate.countDown();
+
+        assertTrue(playback.awaitTermination(TIMEOUT_MILLIS));
+        byte[] written = sink.bytes();
+        for (int i = 0; i < written.length / 2; i++) {
+            assertEquals(0, sampleAt(written, i), "sample " + i);
+        }
+    }
+
+    @Test
+    void aVolumeChosenWhilePausedAppliesWhenPlaybackResumes() throws Exception {
+        open(constantPcm(TOTAL_FRAMES, CONSTANT_SAMPLE));
+        playback.setVolume(0.5);
+
+        playback.play();
+        await(() -> ends.get() == 1);
+
+        byte[] written = sink.bytes();
+        assertEquals(CONSTANT_SAMPLE / 2, sampleAt(written, written.length / 4));
+    }
+
+    @Test
     void commandsAfterDisposeAreIgnored() throws Exception {
         open(constantPcm(100, 0));
         playback.dispose();
