@@ -1,3 +1,7 @@
+## 2.2.3
+- yt-dlp updates are checked against yt-dlp's own signature before they are installed.
+- Audio files can no longer make ffmpeg connect to the internet.
+
 ## 2.2.2
 - Automatic updates work again. Older versions stopped finding new releases after the project moved to a new GitHub address.
 

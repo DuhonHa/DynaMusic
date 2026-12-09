@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.ambiance;
 
+import com.duhonha.dynamusic.audio.pcm.FfmpegInput;
 import com.duhonha.dynamusic.service.AppDataFolder;
 import com.duhonha.dynamusic.service.FfmpegLocator;
 
@@ -12,6 +13,7 @@ import java.nio.file.Paths;
 import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -117,12 +119,9 @@ public final class BoomerangBaker {
             return;
         }
 
-        List<String> cmd = List.of(
-                ffmpeg.get(), "-y",
-                "-ss", startSec,
-                "-to", endSec,
-                "-i", srcAbsPath,
-                // -filter_complex (no -vf): las salidas etiquetadas + -map requieren un grafo complejo
+        List<String> cmd = new ArrayList<>(List.of(ffmpeg.get(), "-y", "-ss", startSec, "-to", endSec));
+        cmd.addAll(FfmpegInput.localFile(srcAbsPath));
+        cmd.addAll(List.of(
                 "-filter_complex", "[0:v]split[fwd][rev];[rev]reverse[rev_out];[fwd][rev_out]concat=n=2:v=1:a=0[out]",
                 "-map", "[out]",
                 "-an",
@@ -131,7 +130,7 @@ public final class BoomerangBaker {
                 "-preset", "fast",
                 "-movflags", "+faststart",
                 outPath.toString()
-        );
+        ));
 
         CompletableFuture.runAsync(() -> {
             Process proc = null;
