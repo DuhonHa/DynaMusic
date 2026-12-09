@@ -48,7 +48,7 @@ public final class StreamingPlayback implements Playback {
         this.thread = new Thread(worker, THREAD_NAME);
         publishOutput();
         volume.addListener((observable, previous, next) -> {
-            worker.setVolume(next.doubleValue());
+            if (status.get() == PlaybackStatus.PLAYING) worker.setVolume(next.doubleValue());
             publishOutput();
         });
         thread.setDaemon(true);
@@ -76,6 +76,7 @@ public final class StreamingPlayback implements Playback {
     @Override
     public void play() {
         if (!isUsable()) return;
+        worker.setVolume(volume.get());
         status.set(PlaybackStatus.PLAYING);
         worker.play();
     }

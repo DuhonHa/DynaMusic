@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.marianocarrizo.dynamusic.audio.cache.AudioCache;
+import com.marianocarrizo.dynamusic.audio.cache.CacheKey;
 import com.marianocarrizo.dynamusic.audio.cache.CacheLimit;
 import com.marianocarrizo.dynamusic.audio.pcm.GainMeasurer;
 import com.marianocarrizo.dynamusic.audio.pcm.PcmConverter;
@@ -110,6 +111,23 @@ class AudioPrepTest {
         assertEquals(first, second);
         assertEquals(MEASURED_GAIN, second.gain());
         assertTrue(second.playable().getName().endsWith(".wav"));
+    }
+
+    @Test
+    void aGainOnlyEntryLeftByTheOldEngineStillConvertsTheFile() throws Exception {
+        AudioCache cache = new AudioCache(dir.resolve("cache"), CacheLimit.GB_1, System::currentTimeMillis,
+                AudioCache.filesystemDeleter(), flush -> { });
+        cache.initialize();
+        File m4a = file("song.m4a");
+        cache.storeGain(CacheKey.of(m4a), 0.7);
+        AudioPrep prep = new AudioPrep(cache, new RouteResolver(), ffmpegConverter, gains, () -> ffmpeg,
+                Runnable::run);
+
+        PreparedAudio prepared = prep.prepare(m4a).get();
+
+        assertEquals(1, conversions.get());
+        assertTrue(prepared.playable().getName().endsWith(".wav"));
+        assertEquals(MEASURED_GAIN, prepared.gain());
     }
 
     @Test
