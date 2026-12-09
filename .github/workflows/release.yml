@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [develop, Master]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release from Master, tagged with the pom.xml version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +29,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -36,10 +43,15 @@ jobs:
           cache: maven
 
       - name: Derive version
+        id: version
         shell: bash
+        env:
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         run: |
           POM_VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' pom.xml | head -1)
+          RELEASE_BUILD=false
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            RELEASE_BUILD=true
             VERSION="${GITHUB_REF_NAME#v}"
             if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "Tag '$GITHUB_REF_NAME' is not vX.Y.Z" >&2
@@ -56,10 +68,22 @@ jobs:
               exit 1
             fi
           fi
+          if [[ "$PUBLISH" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/Master" ]]; then
+              echo "A release can only be published from Master, not $GITHUB_REF" >&2
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+              echo "Tag v${VERSION} already exists: bump the version in pom.xml first" >&2
+              exit 1
+            fi
+            RELEASE_BUILD=true
+          fi
           INSTALLER_NAME="DynaMusic-Setup-${VERSION}"
-          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+          if [[ "$RELEASE_BUILD" != "true" ]]; then
             INSTALLER_NAME="${INSTALLER_NAME}-ci.${GITHUB_RUN_NUMBER}"
           fi
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "INSTALLER_NAME=$INSTALLER_NAME" >> "$GITHUB_ENV"
           echo "Version: $VERSION"
@@ -203,7 +227,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/Master')
     needs: build
     runs-on: ubuntu-24.04
     environment: release
@@ -270,10 +294,21 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
+          set -euo pipefail
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/DynaMusic-Setup-*.exe dist/DynaMusic-Setup-*.exe.sha256 dist/DynaMusic-Setup-*.exe.sha256.sig \
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag_args=(--verify-tag)
+          else
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+              echo "::error::Tag $TAG already exists"
+              exit 1
+            fi
+            tag_args=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$TAG" dist/DynaMusic-Setup-*.exe dist/DynaMusic-Setup-*.exe.sha256 dist/DynaMusic-Setup-*.exe.sha256.sig \
             --repo "$GITHUB_REPOSITORY" \
-            --title "DynaMusic ${GITHUB_REF_NAME#v}" \
+            --title "DynaMusic ${TAG#v}" \
             --generate-notes \
-            --verify-tag
+            "${tag_args[@]}"
