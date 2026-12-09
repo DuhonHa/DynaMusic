@@ -11,6 +11,7 @@ public final class PcmOutput {
     private final int inputFrameBytes;
     private final int sinkFrameBytes;
     private final GainRamp gain;
+    private final int fadeFrames;
     private final PositionClock clock;
     private byte[] scratch = new byte[0];
 
@@ -22,6 +23,7 @@ public final class PcmOutput {
         this.inputFrameBytes = inputFormat.getFrameSize();
         this.sinkFrameBytes = sink.format().getFrameSize();
         this.gain = new GainRamp(sink.format().getSampleRate(), volume);
+        this.fadeFrames = Math.max(1, (int) Math.round(inputFormat.getSampleRate() * GainRamp.RAMP_SECONDS));
         this.clock = new PositionClock(sourceRate, sink.format().getSampleRate());
         clock.rebase(0, sink.framePosition());
     }
@@ -37,6 +39,17 @@ public final class PcmOutput {
         if (scratch.length < usable) scratch = new byte[usable];
         int reduced = SampleDepth.reduceToSixteen(data, usable, scratch);
         return writeFully(scratch, reduced) / sinkFrameBytes;
+    }
+
+    public int writeFadingOut(byte[] data, int length) {
+        int usable = length - length % inputFrameBytes;
+        return write(data, FadeOut.head(data, usable, inputWidth, inputChannels, fadeFrames));
+    }
+
+    public int writeLast(byte[] data, int length) {
+        int usable = length - length % inputFrameBytes;
+        FadeOut.tail(data, usable, inputWidth, inputChannels, fadeFrames);
+        return write(data, usable);
     }
 
     public void start() {
