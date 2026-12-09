@@ -85,7 +85,6 @@ public class MusicService {
     private BiConsumer<Duration, Duration> activeProgressListener = (current, total) -> { };
     private Runnable onPlaybackChanged = () -> { };
     private Runnable onOutputChanged = () -> { };
-    private Playback fadingOutPlayer;
     private File previewFile;
     private File playlistFile;
     private File onDemandFile;
@@ -353,7 +352,7 @@ public class MusicService {
         cancelActiveFade();
         Set<Playback> live = Collections.newSetFromMap(new IdentityHashMap<>());
         live.addAll(players.values());
-        for (Playback player : new Playback[] {playlistPlayer, onDemandPlayer, previewPlayer, fadingOutPlayer}) {
+        for (Playback player : new Playback[] {playlistPlayer, onDemandPlayer, previewPlayer}) {
             if (player != null) live.add(player);
         }
         return List.copyOf(live);
@@ -375,13 +374,12 @@ public class MusicService {
     private void observeStatus(Playback player) {
         player.outputProperty().addListener((obs, oldOutput, newOutput) -> onOutputChanged.run());
         player.statusProperty().addListener((obs, oldStatus, newStatus) -> {
-            if (newStatus != PlaybackStatus.PLAYING && player == fadingOutPlayer) fadingOutPlayer = null;
             notifyPlaybackChanged();
         });
     }
 
     private boolean isSounding(Playback player) {
-        return player != null && player != fadingOutPlayer && player.getStatus() == PlaybackStatus.PLAYING;
+        return player != null && player.getStatus() == PlaybackStatus.PLAYING;
     }
 
     private Playback activePlayer() {
@@ -773,30 +771,12 @@ public class MusicService {
             players.get(currentTrack).pause();
     }
 
-    /**
-     * Baja el volumen a 0 en 1 segundo, luego pausa y restaura el volumen.
-     * No-op mientras el modo activo sea PLAYLIST (T-08).
-     */
     public void fadeOutAndPause(Runnable onComplete) {
-        if (mode != PlaybackMode.MOOD) return; // guard T-08
+        if (mode != PlaybackMode.MOOD) return;
         cancelActiveFade();
         if (currentTrack == null || !players.containsKey(currentTrack)) return;
-        Playback player = players.get(currentTrack);
-        double savedVolume = player.getVolume();
-        fadingOutPlayer = player;
-        activeFade = new Timeline(
-            new KeyFrame(
-                javafx.util.Duration.millis(1000),
-                new KeyValue(player.volumeProperty(), 0.0, Interpolator.EASE_IN)
-            )
-        );
-        activeFade.setOnFinished(e -> {
-            player.pause();
-            player.setVolume(savedVolume);
-            activeFade = null;
-            if (onComplete != null) onComplete.run();
-        });
-        activeFade.play();
+        players.get(currentTrack).pause();
+        if (onComplete != null) onComplete.run();
         notifyPlaybackChanged();
     }
 
@@ -830,7 +810,6 @@ public class MusicService {
     private void cancelActiveFade() {
         if (activeFade != null) {
             activeFade.stop();
-            fadingOutPlayer = null;
             if (mode == PlaybackMode.PLAYLIST) {
                 if (playlistPlayer != null) {
                     playlistPlayer.setVolume(effectiveGain(playlistGain));
@@ -1050,21 +1029,7 @@ public class MusicService {
         if (playlistPlayer.getStatus() != PlaybackStatus.PLAYING) return;
 
         cancelActiveFade();
-        final double savedGain = playlistGain;
-        final Playback fading = playlistPlayer;
-        fadingOutPlayer = fading;
-        activeFade = new Timeline(
-            new KeyFrame(
-                javafx.util.Duration.millis(1000),
-                new KeyValue(fading.volumeProperty(), 0.0, Interpolator.EASE_IN)
-            )
-        );
-        activeFade.setOnFinished(e -> {
-            fading.pause();
-            fading.setVolume(effectiveGain(savedGain));
-            activeFade = null;
-        });
-        activeFade.play();
+        playlistPlayer.pause();
         notifyPlaybackChanged();
     }
 
