@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.audio.stream;
 
+import com.duhonha.dynamusic.audio.pcm.FfmpegInput;
 import com.duhonha.dynamusic.audio.pcm.FfmpegProcess;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -56,7 +57,8 @@ public final class FfmpegResampleSource implements PcmSource {
             command.add("-ss");
             command.add(String.format(Locale.ROOT, "%.6f", startSeconds));
         }
-        command.addAll(List.of("-i", file.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn",
+        command.addAll(FfmpegInput.localFile(file.getPath()));
+        command.addAll(List.of("-map", "0:a:0", "-vn", "-sn", "-dn",
                 "-ac", String.valueOf(format.getChannels()), "-ar", String.valueOf((int) format.getSampleRate()),
                 "-acodec", CODEC, "-f", RAW_FORMAT, "pipe:1"));
         return command;

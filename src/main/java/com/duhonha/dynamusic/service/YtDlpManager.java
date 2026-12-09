@@ -26,11 +26,11 @@ public final class YtDlpManager {
     private static final String RELEASE_BASE =
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
     private static final String CHECKSUMS_ASSET = "SHA2-256SUMS";
+    private static final String SIGNATURE_ASSET = "SHA2-256SUMS.sig";
     static final String VERIFY_FAILED = "Could not verify yt-dlp download";
     static final String ZIPAPP_ASSET = "yt-dlp";
     private static final long MIN_BINARY_BYTES   = 1_000_000L;
     private static final long CHECK_INTERVAL_MS  = TimeUnit.HOURS.toMillis(24);
-    private static final long UPDATE_TIMEOUT_SEC = 120;
     private static final long PROBE_TIMEOUT_SEC  = 10;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
 
@@ -221,13 +221,14 @@ public final class YtDlpManager {
             synchronized (updateLock) {
                 if (!hasManagedBinary()) {
                     status("Downloading yt-dlp...");
-                    download();
+                    HttpClient client = client();
+                    download(client, verifiedSums(client));
                     writeLastCheck();
                     status("yt-dlp updated");
                 } else {
                     if (!force && System.currentTimeMillis() - readLastCheck() <= CHECK_INTERVAL_MS) return;
                     status("Updating yt-dlp...");
-                    selfUpdate();
+                    refresh();
                 }
             }
         } catch (IOException e) {
@@ -239,36 +240,51 @@ public final class YtDlpManager {
         }
     }
 
-    private void selfUpdate() throws IOException, InterruptedException {
-        ProcResult r = run(List.of(managedPath().toString(), "-U"), UPDATE_TIMEOUT_SEC);
-        String out = r.combined();
-        if (r.timedOut()) throw new IOException("update timed out after " + UPDATE_TIMEOUT_SEC + "s");
-        if (r.exitCode() != 0) throw new IOException(lastLine(out.isBlank() ? "yt-dlp -U exited with " + r.exitCode() : out));
+    private void refresh() throws IOException, InterruptedException {
+        HttpClient client = client();
+        String sums = verifiedSums(client);
+        if (Checksums.matches(managedPath(), sums, assetFor(osName, osArch))) {
+            writeLastCheck();
+            status("yt-dlp is up to date");
+            return;
+        }
+        download(client, sums);
         writeLastCheck();
-        String lower = out.toLowerCase();
-        if (lower.contains("up to date") || lower.contains("is up-to-date")) status("yt-dlp is up to date");
-        else status("yt-dlp updated");
+        status("yt-dlp updated");
     }
 
-    private void download() throws IOException, InterruptedException {
+    private static HttpClient client() {
+        return HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(CONNECT_TIMEOUT)
+                .build();
+    }
+
+    private static String verifiedSums(HttpClient client) throws IOException, InterruptedException {
+        byte[] sums;
+        byte[] signature;
+        try {
+            sums = BoundedDownload.toBytes(client, RELEASE_BASE + CHECKSUMS_ASSET,
+                    BoundedDownload::isGitHubHost, DownloadKind.YTDLP_SUMS);
+            signature = BoundedDownload.toBytes(client, RELEASE_BASE + SIGNATURE_ASSET,
+                    BoundedDownload::isGitHubHost, DownloadKind.SIGNATURE);
+        } catch (IOException e) {
+            throw new IOException(VERIFY_FAILED, e);
+        }
+        return signedSums(sums, signature);
+    }
+
+    static String signedSums(byte[] sums, byte[] signature) throws IOException {
+        if (!YtDlpSignature.verify(sums, signature)) throw new IOException(VERIFY_FAILED);
+        return new String(sums, StandardCharsets.UTF_8);
+    }
+
+    private void download(HttpClient client, String sums) throws IOException, InterruptedException {
         Files.createDirectories(binDir());
         String asset = assetFor(osName, osArch);
         Path target = managedPath();
         Path tmp = binDir().resolve(target.getFileName() + ".tmp");
         try {
-            HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .connectTimeout(CONNECT_TIMEOUT)
-                    .build();
-
-            String sums;
-            try {
-                sums = new String(BoundedDownload.toBytes(client, RELEASE_BASE + CHECKSUMS_ASSET,
-                        BoundedDownload::isGitHubHost, DownloadKind.YTDLP_SUMS), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                throw new IOException(VERIFY_FAILED, e);
-            }
-
             BoundedDownload.toFile(client, RELEASE_BASE + asset, tmp, BoundedDownload::isGitHubHost,
                     DownloadKind.YTDLP_BINARY);
             if (Files.size(tmp) <= MIN_BINARY_BYTES) throw new IOException("downloaded file is too small");
@@ -298,12 +314,6 @@ public final class YtDlpManager {
         } catch (IOException e) {
             System.err.println("[yt-dlp] could not record update check: " + e);
         }
-    }
-
-    private static String lastLine(String s) {
-        String t = s.strip();
-        int i = t.lastIndexOf('\n');
-        return i >= 0 ? t.substring(i + 1).strip() : t;
     }
 
     public List<String> jsRuntimeArgs() {
