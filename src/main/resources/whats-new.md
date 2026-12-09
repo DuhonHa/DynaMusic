@@ -1,3 +1,6 @@
+## 2.2.2
+- Automatic updates work again. Older versions stopped finding new releases after the project moved to a new GitHub address.
+
 ## 2.2.1
 - Fixed a click when skipping, pausing or moving to the next track.
 - Pausing now stops the music right away, without the loud pop at the end.
