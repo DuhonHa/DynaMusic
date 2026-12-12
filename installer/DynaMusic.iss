@@ -42,11 +42,20 @@ OutputDir={#OutputDir}
 OutputBaseFilename=DynaMusic-Setup-{#MyAppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dark windows11 hidebevels includetitlebar
+WizardBackColor=#16161a
+WizardImageFile=wizard-image.png
+WizardImageBackColor=#16161a
+WizardSmallImageFile=wizard-small.png
+WizardSmallImageBackColor=#16161a
+DisableWelcomePage=no
 ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+SetupWindowTitle=Setup - {#MyAppName} {#MyAppVersion}
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

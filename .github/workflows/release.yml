@@ -163,7 +163,7 @@ jobs:
             if ($decoders -notmatch "\b$decoder\b") { throw "Bundled ffmpeg lacks the $decoder decoder" }
           }
 
-      - name: Ensure Inno Setup 6.3 or newer
+      - name: Ensure Inno Setup 6.7 or newer
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -182,7 +182,7 @@ jobs:
             try {
               $ver = [version](Get-Item $iscc).VersionInfo.FileVersion
               Write-Host "Found $iscc ($ver)"
-              $ok = $ver -ge [version]'6.3'
+              $ok = $ver -ge [version]'6.7'
             } catch { Write-Host "Could not read the ISCC version: $_" }
           }
           if (-not $ok) {
