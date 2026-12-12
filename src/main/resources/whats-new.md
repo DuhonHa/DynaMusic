@@ -1,3 +1,7 @@
+## 2.3.0
+- The app version now shows in the corner of the now playing bar.
+- The installer has a new dark violet look that matches the app.
+
 ## 2.2.3
 - yt-dlp updates are checked against yt-dlp's own signature before they are installed.
 - Audio files can no longer make ffmpeg connect to the internet.
