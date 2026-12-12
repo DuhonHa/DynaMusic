@@ -13,6 +13,7 @@ import com.duhonha.dynamusic.model.NowPlaying;
 import com.duhonha.dynamusic.model.NowPlayingModel;
 import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.RepeatMode;
+import com.duhonha.dynamusic.service.AppVersion;
 import com.duhonha.dynamusic.service.CoverArtLoader;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
@@ -68,6 +69,7 @@ public final class NowPlayingBarController {
     @FXML private IconToggleButton btnRepeat;
     @FXML private SeekBar seekBar;
     @FXML private VolumeController volumeController;
+    @FXML private Label lblVersion;
 
     private final CoverArtLoader coverArt = new CoverArtLoader();
     private Image placeholder;
@@ -81,6 +83,7 @@ public final class NowPlayingBarController {
         placeholder = new Image(Objects.requireNonNull(getClass().getResource(PLACEHOLDER_RESOURCE)).toExternalForm(),
                 PLACEHOLDER_PIXELS, PLACEHOLDER_PIXELS, true, true);
         cover.setImage(placeholder);
+        lblVersion.setText(AppVersion.label());
         btnShuffle.setIcon(Icons.SHUFFLE);
         btnShuffle.setHint("Shuffle");
         btnPrevious.setIcon(Icons.PREVIOUS);

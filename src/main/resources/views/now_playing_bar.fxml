@@ -49,4 +49,6 @@
 
     <fx:include fx:id="volume" source="volume_control.fxml" GridPane.columnIndex="2"
                 GridPane.halignment="RIGHT"/>
+    <Label fx:id="lblVersion" styleClass="app-version" mouseTransparent="true" GridPane.columnIndex="2"
+           GridPane.halignment="RIGHT" GridPane.valignment="BOTTOM"/>
 </GridPane>

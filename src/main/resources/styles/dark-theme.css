@@ -275,6 +275,12 @@
     -fx-padding: 0 0 0 4px;
 }
 
+.app-version {
+    -fx-text-fill: #ffffff;
+    -fx-opacity: 0.3;
+    -fx-font-size: 10px;
+}
+
 /* Botones de control de ventana */
 .btn-window-control {
     -fx-background-color: transparent !important;
