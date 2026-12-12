@@ -89,12 +89,12 @@ jobs:
           echo "Version: $VERSION"
 
       - name: Run tests
-        shell: bash
-        run: ./mvnw -B test
+        shell: pwsh
+        run: ./mvnw.cmd -B test
 
       - name: Package application jars
-        shell: bash
-        run: ./mvnw -B package -DskipTests
+        shell: pwsh
+        run: ./mvnw.cmd -B package -DskipTests
 
       - name: Download JavaFX jmods
         shell: pwsh
