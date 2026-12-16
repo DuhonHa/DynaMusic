@@ -22,6 +22,7 @@ import javafx.scene.image.Image;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.StageStyle;
@@ -211,38 +212,33 @@ public class MusicServiceStarter extends Application {
         final boolean[] active = {false};
         final int[] dir = {0}; // bitmask: 1=N 2=S 4=W 8=E
 
-        root.setOnMouseMoved(e -> {
+        root.addEventFilter(MouseEvent.MOUSE_MOVED, e -> {
             if (active[0]) return;
-            if (stage.isMaximized()) { root.setCursor(Cursor.DEFAULT); return; }
-            double x = e.getSceneX(), y = e.getSceneY();
-            double w = stage.getWidth(), h = stage.getHeight();
-            boolean n = y < B, s = y > h - B, west = x < B, east = x > w - B;
-            int d = (n ? 1 : 0) | (s ? 2 : 0) | (west ? 4 : 0) | (east ? 8 : 0);
-            dir[0] = d;
-            root.setCursor(switch (d) {
-                case 1  -> Cursor.N_RESIZE;
-                case 2  -> Cursor.S_RESIZE;
-                case 4  -> Cursor.W_RESIZE;
-                case 8  -> Cursor.E_RESIZE;
-                case 5  -> Cursor.NW_RESIZE;
-                case 9  -> Cursor.NE_RESIZE;
-                case 6  -> Cursor.SW_RESIZE;
-                case 10 -> Cursor.SE_RESIZE;
-                default -> Cursor.DEFAULT;
-            });
+            dir[0] = stage.isMaximized() ? 0 : WindowEdge.at(e.getSceneX(), e.getSceneY(),
+                    stage.getWidth(), stage.getHeight(), B);
+            root.setCursor(WindowEdge.cursor(dir[0]));
         });
 
-        root.setOnMousePressed(e -> {
+        root.setOnMouseExited(e -> {
+            if (active[0]) return;
+            dir[0] = 0;
+            root.setCursor(Cursor.DEFAULT);
+        });
+
+        root.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             if (stage.isMaximized()) return;
+            dir[0] = WindowEdge.at(e.getSceneX(), e.getSceneY(), stage.getWidth(), stage.getHeight(), B);
             if (dir[0] == 0) return;
+            e.consume();
             active[0] = true;
             drag[0] = e.getScreenX(); drag[1] = e.getScreenY();
             drag[2] = stage.getX();   drag[3] = stage.getY();
             drag[4] = stage.getWidth(); drag[5] = stage.getHeight();
         });
 
-        root.setOnMouseDragged(e -> {
+        root.addEventFilter(MouseEvent.MOUSE_DRAGGED, e -> {
             if (!active[0]) return;
+            e.consume();
             double dx = e.getScreenX() - drag[0];
             double dy = e.getScreenY() - drag[1];
             double minW = stage.getMinWidth() > 0 ? stage.getMinWidth() : 400;
@@ -254,8 +250,11 @@ public class MusicServiceStarter extends Application {
             if ((d & 1) != 0) { double nh = Math.max(minH, drag[5] - dy); stage.setY(drag[3] + drag[5] - nh); stage.setHeight(nh); }
         });
 
-        root.setOnMouseReleased(e -> {
+        root.addEventFilter(MouseEvent.MOUSE_RELEASED, e -> {
+            if (!active[0]) return;
+            e.consume();
             active[0] = false;
+            dir[0] = 0;
             root.setCursor(Cursor.DEFAULT);
         });
     }
