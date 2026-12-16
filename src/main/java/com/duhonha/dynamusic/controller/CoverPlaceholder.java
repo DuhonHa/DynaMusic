@@ -1,14 +1,26 @@
 package com.duhonha.dynamusic.controller;
 
+import javafx.scene.image.Image;
+
+import java.net.URL;
+import java.util.Objects;
+
 final class CoverPlaceholder {
 
-    private static final String UNKNOWN = "Unknown album";
+    static final String RESOURCE = "/images/cover-placeholder.png";
 
     private CoverPlaceholder() {
     }
 
-    static String caption(boolean resolved, boolean hasArt, String albumTitle) {
-        if (!resolved || hasArt) return "";
-        return albumTitle == null || albumTitle.isBlank() ? UNKNOWN : albumTitle;
+    static URL resource() {
+        return Objects.requireNonNull(CoverPlaceholder.class.getResource(RESOURCE));
+    }
+
+    static Image image() {
+        return Holder.IMAGE;
+    }
+
+    private static final class Holder {
+        private static final Image IMAGE = new Image(resource().toExternalForm(), true);
     }
 }

@@ -84,6 +84,10 @@ public class SessionConfig {
 
     private String appMode;
 
+    private String lastListenTrack;
+
+    private String lastListenPlaylist;
+
     public SessionConfig() {}
 
     public static SessionConfig firstRun() {
@@ -392,6 +396,14 @@ public class SessionConfig {
 
     public String getActivePlaylistName() { return activePlaylistName; }
     public void setActivePlaylistName(String name) { this.activePlaylistName = name; }
+
+    public String getLastListenTrack() { return lastListenTrack; }
+    public String getLastListenPlaylist() { return lastListenPlaylist; }
+
+    public void setLastListenTrack(String path, String playlist) {
+        this.lastListenTrack = path;
+        this.lastListenPlaylist = path == null ? null : playlist;
+    }
 
     // --- Mood sensitivities ---
 

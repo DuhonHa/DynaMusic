@@ -7,6 +7,8 @@ import com.duhonha.dynamusic.service.PendingLoad;
 import com.duhonha.dynamusic.service.PlaybackState;
 import com.duhonha.dynamusic.service.SoundingTrack;
 
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 final class NowPlayingTracker {
@@ -14,16 +16,27 @@ final class NowPlayingTracker {
     private final Supplier<PlaybackState> playbackState;
     private final Supplier<String> activePlaylistName;
     private final NowPlayingModel model;
+    private final BooleanSupplier listening;
+    private final Supplier<Optional<NowPlaying>> restored;
 
     NowPlayingTracker(Supplier<PlaybackState> playbackState, Supplier<String> activePlaylistName,
-                      NowPlayingModel model) {
+                      NowPlayingModel model, BooleanSupplier listening, Supplier<Optional<NowPlaying>> restored) {
         this.playbackState = playbackState;
         this.activePlaylistName = activePlaylistName;
         this.model = model;
+        this.listening = listening;
+        this.restored = restored;
     }
 
     void sync() {
-        model.show(decide(playbackState.get(), activePlaylistName.get()));
+        NowPlaying decided = decide(playbackState.get(), activePlaylistName.get());
+        model.show(forListen(decided, listening.getAsBoolean(), restored.get()));
+    }
+
+    static NowPlaying forListen(NowPlaying decided, boolean listening, Optional<NowPlaying> restored) {
+        if (!listening) return decided;
+        if (decided.source() != NowPlayingSource.MOOD && decided.source() != NowPlayingSource.NONE) return decided;
+        return restored.orElse(NowPlaying.NONE);
     }
 
     static NowPlaying decide(PlaybackState state, String playlistName) {

@@ -16,7 +16,7 @@ final class AlbumCovers {
         String key = album.key().folder() + "\n" + album.key().title();
         File coverTrack = album.hasCoverTrack() ? new File(album.coverTrack()) : null;
         covers.load(key, coverTrack, new File(album.key().folder()), stillBound, image -> {
-            if (stillBound.getAsBoolean()) target.resolved(image, album.title());
+            if (stillBound.getAsBoolean()) target.resolved(image);
         });
     }
 }

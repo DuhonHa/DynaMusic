@@ -2,28 +2,17 @@ package com.duhonha.dynamusic.controller;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.io.IOException;
+import java.io.InputStream;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CoverPlaceholderTest {
 
     @Test
-    void nothingIsShownWhileTheCoverIsLoading() {
-        assertEquals("", CoverPlaceholder.caption(false, false, "Abbey Road"));
-    }
-
-    @Test
-    void nothingIsShownWhenThereIsArt() {
-        assertEquals("", CoverPlaceholder.caption(true, true, "Abbey Road"));
-    }
-
-    @Test
-    void albumsWithoutArtShowTheirName() {
-        assertEquals("Abbey Road", CoverPlaceholder.caption(true, false, "Abbey Road"));
-    }
-
-    @Test
-    void blankNamesFallBackToAGenericCaption() {
-        assertEquals("Unknown album", CoverPlaceholder.caption(true, false, "  "));
-        assertEquals("Unknown album", CoverPlaceholder.caption(true, false, null));
+    void thePlaceholderImageIsBundled() throws IOException {
+        try (InputStream in = CoverPlaceholder.resource().openStream()) {
+            assertTrue(in.readAllBytes().length > 0);
+        }
     }
 }
