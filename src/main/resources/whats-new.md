@@ -1,3 +1,8 @@
+## 2.3.1
+- After reopening the app, play starts the last song you listened to, inside its playlist if it came from one.
+- Albums without cover art show the DynaMusic image instead of an empty box.
+- The resize arrow no longer gets stuck over the library, and clicking an album no longer resizes the window.
+
 ## 2.3.0
 - The app version now shows in the corner of the now playing bar.
 - The installer has a new dark violet look that matches the app.

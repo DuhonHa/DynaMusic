@@ -9,6 +9,9 @@ import com.duhonha.dynamusic.service.PlaybackState;
 import com.duhonha.dynamusic.service.SoundingTrack;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -100,7 +103,7 @@ class NowPlayingTrackerTest {
     @Test
     void syncPublishesTheDecisionToTheModel() {
         NowPlayingModel model = new NowPlayingModel();
-        NowPlayingTracker tracker = new NowPlayingTracker(() -> moodState(PLAYING_TRACK), () -> null, model);
+        NowPlayingTracker tracker = new NowPlayingTracker(() -> moodState(PLAYING_TRACK), () -> null, model, () -> false, Optional::empty);
 
         tracker.sync();
 
@@ -112,12 +115,35 @@ class NowPlayingTrackerTest {
     void syncFollowsTheLatestStateOnEveryCall() {
         NowPlayingModel model = new NowPlayingModel();
         PlaybackState[] current = {moodState(PLAYING_TRACK)};
-        NowPlayingTracker tracker = new NowPlayingTracker(() -> current[0], () -> null, model);
+        NowPlayingTracker tracker = new NowPlayingTracker(() -> current[0], () -> null, model, () -> false, Optional::empty);
         tracker.sync();
 
         current[0] = moodState(SoundingTrack.ABSENT);
         tracker.sync();
 
         assertSame(NowPlaying.NONE, model.get());
+    }
+
+    @Test
+    void listenHidesTheSceneMoodWhenNothingWasRestored() {
+        NowPlaying mood = NowPlayingTracker.decide(moodState(PAUSED_TRACK), null);
+
+        assertSame(NowPlaying.NONE, NowPlayingTracker.forListen(mood, true, Optional.empty()));
+    }
+
+    @Test
+    void listenShowsTheRestoredTrackInsteadOfTheSceneMood() {
+        NowPlaying mood = NowPlayingTracker.decide(moodState(PAUSED_TRACK), null);
+        NowPlaying restored = new NowPlaying(NowPlayingSource.ON_DEMAND, "", "Last song", "", new File("a.flac"), false);
+
+        assertSame(restored, NowPlayingTracker.forListen(mood, true, Optional.of(restored)));
+    }
+
+    @Test
+    void sessionKeepsShowingTheMood() {
+        NowPlaying mood = NowPlayingTracker.decide(moodState(PAUSED_TRACK), null);
+        NowPlaying restored = new NowPlaying(NowPlayingSource.ON_DEMAND, "", "Last song", "", new File("a.flac"), false);
+
+        assertSame(mood, NowPlayingTracker.forListen(mood, false, Optional.of(restored)));
     }
 }

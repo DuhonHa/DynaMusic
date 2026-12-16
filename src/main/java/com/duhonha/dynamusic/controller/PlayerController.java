@@ -4,6 +4,7 @@ import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.config.SessionConfigManager;
 import com.duhonha.dynamusic.model.AuraSlot;
+import com.duhonha.dynamusic.model.NowPlaying;
 import com.duhonha.dynamusic.model.NowPlayingModel;
 import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.RepeatMode;
@@ -99,8 +100,10 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     private final PlaylistManager playlistManager = new PlaylistManager();
     private final NowPlayingModel nowPlaying = new NowPlayingModel();
+    private final LastListenTrack lastListenTrack = new LastListenTrack();
     private final NowPlayingTracker nowPlayingTracker = new NowPlayingTracker(
-            musicService::playbackState, playlistManager::getActivePlaylistName, nowPlaying);
+            musicService::playbackState, playlistManager::getActivePlaylistName, nowPlaying,
+            () -> modeShell.isListen(), lastListenTrack::placeholder);
     private final PlaylistPlayback playlistPlayback = new PlaylistPlayback(
             musicService, playlistManager, this::enterMode, this::refreshPlaylistView);
     private final ActiveTransport transport = new ActiveTransport(musicService, playlistPlayback::startCurrent, () -> !modeShell.isListen());
@@ -133,7 +136,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         moodPanelController.attach(this);
         libraryPanelController.attach(this, modeShell.modeProperty());
         playlistPanelController.attach(this);
+        nowPlaying.snapshotProperty().addListener((obs, oldValue, newValue) -> rememberListenTrack(newValue));
         nowPlayingBarController.attach(this);
+        modeShell.modeProperty().addListener((obs, oldMode, newMode) -> nowPlayingTracker.sync());
         nowPlayingTracker.sync();
         liveAuraController.refresh();
         modeShell.install(mainRoot, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
@@ -179,8 +184,51 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     public void toggleLastUsedPlayer() {
+        if (shouldResumeLastTrack() && resumeLastTrack()) return;
         if (shouldStartPlaylist() && playlistPlayback.startCurrent()) return;
         transport.togglePlayPause();
+    }
+
+    private boolean shouldResumeLastTrack() {
+        return modeShell.isListen() && musicService.activeSource() == NowPlayingSource.MOOD && !musicService.isPlaying();
+    }
+
+    private boolean resumeLastTrack() {
+        Optional<LastListenTrack.Resume> resume = lastListenTrack.takePending();
+        if (resume.isEmpty()) return false;
+        File file = resume.get().file();
+        if (!file.isFile()) {
+            nowPlayingTracker.sync();
+            return false;
+        }
+        if (resume.get().playlist() != null && resumeInPlaylist(resume.get().playlist(), file)) return true;
+        playNow(file, null);
+        return true;
+    }
+
+    private boolean resumeInPlaylist(String name, File file) {
+        if (playlistManager.findByName(name).isEmpty()) return false;
+        playlistManager.setActivePlaylist(name);
+        sessionConfig.setActivePlaylistName(name);
+        playlistPanelController.selectPlaylist(name);
+        List<String> paths = playlistManager.getActivePaths();
+        for (int i = 0; i < paths.size(); i++) {
+            if (new File(paths.get(i)).equals(file)) {
+                Optional<File> start = playlistManager.startAt(i);
+                if (start.isEmpty()) return false;
+                playlistPlayback.play(start.get());
+                refreshPlaylistView();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void rememberListenTrack(NowPlaying now) {
+        String playlist = playlistManager.isTransientActive() ? null : playlistManager.getActivePlaylistName();
+        if (!lastListenTrack.remember(now, playlist)) return;
+        sessionConfig.setLastListenTrack(lastListenTrack.path(), lastListenTrack.playlist());
+        saveDebounce.playFromStart();
     }
 
     private boolean shouldStartPlaylist() {
@@ -560,6 +608,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             applyingSession = false;
         }
         modeShell.restore();
+        sessionConfig.setLastListenTrack(cfg.getLastListenTrack(), cfg.getLastListenPlaylist());
+        lastListenTrack.restore(cfg.getLastListenTrack(), cfg.getLastListenPlaylist());
+        nowPlayingTracker.sync();
 
         Platform.runLater(() -> {
             nowPlayingBarController.restoreVolume(cfg.getMasterVolume());
