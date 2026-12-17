@@ -23,6 +23,7 @@ final class LibraryVisibility {
     private final Tooltip tooltip = new Tooltip();
     private double dividerPosition = DEFAULT_DIVIDER;
     private boolean applying = false;
+    private Node singleColumnContent;
 
     LibraryVisibility(SplitPane split, Node library, ToggleButton toggle, DoubleConsumer onDividerMoved) {
         this.split = split;
@@ -58,7 +59,23 @@ final class LibraryVisibility {
         syncToggle();
     }
 
+    void setSingleColumn(Node content, boolean on) {
+        if (on == (singleColumnContent != null)) return;
+        if (on) {
+            if (isVisible()) hide();
+            singleColumnContent = content;
+        } else {
+            split.getItems().setAll(content);
+            singleColumnContent = null;
+        }
+        syncToggle();
+    }
+
     private void show() {
+        if (singleColumnContent != null) {
+            split.getItems().setAll(library);
+            return;
+        }
         split.getItems().add(0, library);
         watchDivider();
         applyDivider();
@@ -66,6 +83,10 @@ final class LibraryVisibility {
     }
 
     private void hide() {
+        if (singleColumnContent != null) {
+            split.getItems().setAll(singleColumnContent);
+            return;
+        }
         dividerPosition = sanitize(split.getDividerPositions()[0]);
         split.getItems().remove(library);
     }

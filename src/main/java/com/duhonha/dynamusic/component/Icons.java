@@ -21,6 +21,13 @@ public final class Icons {
     public static final String VOLUME_HIGH = "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73"
             + " 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77"
             + "s-2.99-7.86-7-8.77z";
+    public static final String MINI_PLAYER = "M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0"
+            + " 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z";
+    public static final String EXPAND = "M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z";
+    public static final String UNFOLD_LESS = "M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18"
+            + "L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z";
+    public static final String UNFOLD_MORE = "M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15"
+            + "l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z";
 
     private static final String STYLE_CLASS = "icon";
 

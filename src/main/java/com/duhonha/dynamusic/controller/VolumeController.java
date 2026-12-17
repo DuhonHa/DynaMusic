@@ -4,6 +4,7 @@ import com.duhonha.dynamusic.component.FilledSlider;
 import com.duhonha.dynamusic.component.IconButton;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.service.MusicService;
+import javafx.beans.property.DoubleProperty;
 import javafx.fxml.FXML;
 
 public final class VolumeController {
@@ -48,6 +49,14 @@ public final class VolumeController {
         host.musicService().setMasterVolume(volume);
         sldMasterVolume.setValue(volume);
         showLevel(volume);
+    }
+
+    DoubleProperty level() {
+        return sldMasterVolume.valueProperty();
+    }
+
+    void commit() {
+        persist();
     }
 
     @FXML

@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 
 public final class CoverArtLoader {
 
-    private static final int DECODE_PIXELS = 112;
+    private static final int DEFAULT_DECODE_PIXELS = 112;
     private static final int CACHE_SIZE = 32;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
@@ -26,12 +26,21 @@ public final class CoverArtLoader {
         return t;
     });
     private final LoadSequence requests = new LoadSequence();
+    private final int decodePixels;
     private final Map<File, Optional<Image>> folderCovers = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<File, Optional<Image>> eldest) {
             return size() > CACHE_SIZE;
         }
     };
+
+    public CoverArtLoader() {
+        this(DEFAULT_DECODE_PIXELS);
+    }
+
+    public CoverArtLoader(int decodePixels) {
+        this.decodePixels = decodePixels;
+    }
 
     public void load(File track, Consumer<Optional<Image>> onResult) {
         final int request = requests.begin();
@@ -55,7 +64,7 @@ public final class CoverArtLoader {
         io.submit(() -> {
             Optional<File> file = CoverFiles.find(folder);
             Platform.runLater(() -> {
-                Optional<Image> image = file.map(f -> new Image(f.toURI().toString(), DECODE_PIXELS, DECODE_PIXELS,
+                Optional<Image> image = file.map(f -> new Image(f.toURI().toString(), decodePixels, decodePixels,
                         true, true, true));
                 if (folder != null) folderCovers.put(folder, image);
                 if (requests.isCurrent(request) && !embeddedShown[0]) onResult.accept(image);
@@ -66,7 +75,7 @@ public final class CoverArtLoader {
     private void readEmbeddedArt(File track, TagFormat format, int request, boolean[] embeddedShown,
                                  Consumer<Optional<Image>> onResult) {
         io.submit(() -> {
-            Optional<Image> image = CoverReader.read(track, format).map(CoverArtLoader::decode)
+            Optional<Image> image = CoverReader.read(track, format).map(this::decode)
                     .filter(decoded -> !decoded.isError());
             if (image.isEmpty()) return;
             Platform.runLater(() -> {
@@ -77,7 +86,7 @@ public final class CoverArtLoader {
         });
     }
 
-    private static Image decode(byte[] bytes) {
-        return new Image(new ByteArrayInputStream(bytes), DECODE_PIXELS, DECODE_PIXELS, true, true);
+    private Image decode(byte[] bytes) {
+        return new Image(new ByteArrayInputStream(bytes), decodePixels, decodePixels, true, true);
     }
 }
