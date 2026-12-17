@@ -1,25 +1,19 @@
 package com.duhonha.dynamusic.controller;
 
-import javafx.scene.Node;
 import javafx.scene.layout.Region;
 
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 final class ResponsiveLayout {
 
     private final Region root;
-    private final Node content;
     private final LibraryVisibility library;
-    private final BooleanSupplier libraryPreferred;
     private Consumer<Boolean> onCompactChanged = compact -> { };
     private LayoutWidth current = LayoutWidth.WIDE;
 
-    ResponsiveLayout(Region root, Node content, LibraryVisibility library, BooleanSupplier libraryPreferred) {
+    ResponsiveLayout(Region root, LibraryVisibility library) {
         this.root = root;
-        this.content = content;
         this.library = library;
-        this.libraryPreferred = libraryPreferred;
         root.widthProperty().addListener((obs, oldWidth, newWidth) -> apply(newWidth.doubleValue()));
     }
 
@@ -35,8 +29,7 @@ final class ResponsiveLayout {
         for (LayoutWidth each : LayoutWidth.values()) root.getStyleClass().remove(each.styleClass());
         if (!next.styleClass().isEmpty()) root.getStyleClass().add(next.styleClass());
         boolean narrow = next == LayoutWidth.NARROW;
-        library.setSingleColumn(content, narrow);
-        if (current == LayoutWidth.NARROW) library.set(libraryPreferred.getAsBoolean());
+        library.setStacked(narrow);
         onCompactChanged.accept(narrow);
         current = next;
     }

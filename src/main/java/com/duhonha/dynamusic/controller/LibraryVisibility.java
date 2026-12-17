@@ -1,6 +1,7 @@
 package com.duhonha.dynamusic.controller;
 
 import javafx.application.Platform;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
@@ -13,6 +14,7 @@ final class LibraryVisibility {
     static final double DEFAULT_DIVIDER = 0.3;
     private static final double MIN_DIVIDER = 0.1;
     private static final double MAX_DIVIDER = 0.9;
+    private static final double STACKED_DIVIDER = 0.45;
     private static final String HIDE_TIP = "Hide the library";
     private static final String SHOW_TIP = "Show the library";
 
@@ -23,7 +25,7 @@ final class LibraryVisibility {
     private final Tooltip tooltip = new Tooltip();
     private double dividerPosition = DEFAULT_DIVIDER;
     private boolean applying = false;
-    private Node singleColumnContent;
+    private boolean stacked = false;
 
     LibraryVisibility(SplitPane split, Node library, ToggleButton toggle, DoubleConsumer onDividerMoved) {
         this.split = split;
@@ -59,23 +61,17 @@ final class LibraryVisibility {
         syncToggle();
     }
 
-    void setSingleColumn(Node content, boolean on) {
-        if (on == (singleColumnContent != null)) return;
-        if (on) {
-            if (isVisible()) hide();
-            singleColumnContent = content;
-        } else {
-            split.getItems().setAll(content);
-            singleColumnContent = null;
-        }
-        syncToggle();
+    void setStacked(boolean on) {
+        if (on == stacked) return;
+        if (on && isVisible()) dividerPosition = sanitize(split.getDividerPositions()[0]);
+        stacked = on;
+        split.setOrientation(on ? Orientation.VERTICAL : Orientation.HORIZONTAL);
+        if (!isVisible()) return;
+        applyDivider();
+        Platform.runLater(this::applyDivider);
     }
 
     private void show() {
-        if (singleColumnContent != null) {
-            split.getItems().setAll(library);
-            return;
-        }
         split.getItems().add(0, library);
         watchDivider();
         applyDivider();
@@ -83,18 +79,14 @@ final class LibraryVisibility {
     }
 
     private void hide() {
-        if (singleColumnContent != null) {
-            split.getItems().setAll(singleColumnContent);
-            return;
-        }
-        dividerPosition = sanitize(split.getDividerPositions()[0]);
+        if (!stacked) dividerPosition = sanitize(split.getDividerPositions()[0]);
         split.getItems().remove(library);
     }
 
     private void applyDivider() {
         applying = true;
         try {
-            split.setDividerPositions(dividerPosition);
+            split.setDividerPositions(stacked ? STACKED_DIVIDER : dividerPosition);
         } finally {
             applying = false;
         }
@@ -103,7 +95,7 @@ final class LibraryVisibility {
     private void watchDivider() {
         if (split.getDividers().isEmpty()) return;
         split.getDividers().get(0).positionProperty().addListener((obs, oldValue, newValue) -> {
-            if (applying) return;
+            if (applying || stacked) return;
             dividerPosition = sanitize(newValue.doubleValue());
             onDividerMoved.accept(dividerPosition);
         });

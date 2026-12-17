@@ -49,7 +49,8 @@ Optional: **Node.js** or **Deno** improve YouTube downloads.
 | Tweak the aura live | **Live aura** strip |
 | Ambiance window | **Show/Hide ambiance**; the arrow picks the monitor |
 | Mini player | Button next to the volume. Always on top; drag it by the cover, resize it, or use the arrows to switch between the cover and a compact bar. The corner button goes back to the main window |
-| Arrange the window | Drag the header to a screen edge or corner, use **Win + arrows**, or hover the maximize button for Windows snap layouts. On half a screen the library hides behind **Library** |
+| Arrange the window | Drag the header to a screen edge or corner, use **Win + arrows**, or hover the maximize button for Windows snap layouts. On a narrow window the library stacks above the playlists; **Library** hides it |
+| Keep it in the tray | **Settings > Minimize to tray**, then minimize; click the tray icon to come back, right-click it for the controls |
 
 ## Plugins
 

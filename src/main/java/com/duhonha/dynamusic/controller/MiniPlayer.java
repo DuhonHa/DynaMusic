@@ -166,7 +166,6 @@ final class MiniPlayer {
     private void showCover(File file) {
         if (Objects.equals(file, shownCoverFile)) return;
         shownCoverFile = file;
-        view.cover.setImage(placeholder);
         coverArt.load(file, image -> view.cover.setImage(image.orElse(placeholder)));
     }
 }

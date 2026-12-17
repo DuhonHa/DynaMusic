@@ -917,6 +917,8 @@
 .layout-medium #rightPanel { -fx-min-width: 340px; }
 .layout-narrow #leftPanel,
 .layout-narrow #rightPanel { -fx-min-width: 0px; }
+.layout-narrow #leftPanel,
+.layout-narrow #rightPanel { -fx-min-height: 0px; }
 .layout-narrow .link-support { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
 .layout-narrow .window-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
 .now-playing-bar.compact #sldMasterVolume { -fx-pref-width: 64px; }
