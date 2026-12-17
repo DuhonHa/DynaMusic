@@ -282,30 +282,6 @@
 }
 
 /* Botones de control de ventana */
-.btn-window-control {
-    -fx-background-color: transparent !important;
-    -fx-text-fill: #a0a0a5;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-min-width: 26px;
-    -fx-max-width: 26px;
-    -fx-min-height: 20px;
-    -fx-max-height: 20px;
-    -fx-background-radius: 0px !important;
-    -fx-cursor: hand;
-    -fx-padding: 0;
-}
-
-.btn-window-control:hover {
-    -fx-background-color: #2a2a32 !important;
-    -fx-text-fill: #ffffff;
-}
-
-.btn-window-close:hover {
-    -fx-background-color: #e81123 !important;
-    -fx-text-fill: #ffffff;
-}
-
 /* =========================================================================
    BOTONES Y COMPONENTES ESPECÍFICOS
    ========================================================================= */
@@ -933,3 +909,19 @@
     -fx-border-color: #2d2d35;
     -fx-border-width: 1px;
 }
+
+#leftPanel { -fx-min-width: 240px; }
+#rightPanel { -fx-min-width: 420px; }
+#sldMasterVolume { -fx-pref-width: 120px; }
+.layout-medium #leftPanel { -fx-min-width: 190px; }
+.layout-medium #rightPanel { -fx-min-width: 340px; }
+.layout-narrow #leftPanel,
+.layout-narrow #rightPanel { -fx-min-width: 0px; }
+.layout-narrow .link-support { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
+.layout-narrow .window-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
+.now-playing-bar.compact #sldMasterVolume { -fx-pref-width: 64px; }
+
+.mini-player { -fx-background-color: #1e1e24; }
+.mini-player-drag { -fx-background-color: transparent; }
+.mini-player-title { -fx-font-size: 14px; }
+.mini-player-artist { -fx-font-size: 12px; }

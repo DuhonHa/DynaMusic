@@ -143,6 +143,8 @@ jobs:
             --add-modules jdk.crypto.ec `
             --java-options '--enable-native-access=javafx.graphics,javafx.media,com.duhonha.dynamusic' `
             --java-options "-Ddynamusic.version=$env:APP_VERSION" `
+            --java-options "-Djavafx.enablePreview=true" `
+            --java-options "-Djavafx.suppressPreviewWarning=true" `
             --dest target/app-image
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

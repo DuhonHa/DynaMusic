@@ -24,16 +24,12 @@ import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
 import javafx.application.Platform;
 import javafx.beans.value.ObservableBooleanValue;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
@@ -51,9 +47,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     // Layout
     @FXML private VBox mainRoot;
-    @FXML private Button btnMaximize;
     @FXML private SplitPane mainSplit;
     @FXML private VBox leftPanel;
+    @FXML private VBox rightPanel;
     @FXML private ToggleButton btnToggleLibrary;
 
     @FXML private UpdateBarController updateBarController;
@@ -131,6 +127,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void initialize() {
         libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, btnToggleLibrary,
                 this::onLibraryDividerMoved);
+        new ResponsiveLayout(mainRoot, rightPanel, libraryVisibility, () -> !sessionConfig.isLibraryCollapsed())
+                .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
         youTubeBarController.attach(this);
         updateBarController.attach(this);
@@ -642,30 +640,10 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         });
     }
 
-    // --- Controles de ventana ---
-
-    @FXML
-    public void onMaximizeRestoreWindow(ActionEvent event) {
-        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-        stage.setMaximized(!stage.isMaximized());
-        btnMaximize.setText(stage.isMaximized() ? "❐" : "▢");
-    }
-
-    @FXML
-    private void onCloseWindow(ActionEvent event) {
-        shutdownApp();
-    }
-
     @Override
     public void shutdownApp() {
         if (sceneEditor != null) sceneEditor.dispose();
         appShutdown.run();
-    }
-
-    @FXML
-    private void onMinimizeWindow(ActionEvent event) {
-        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-        stage.setIconified(true);
     }
 
 }

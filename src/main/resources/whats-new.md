@@ -5,6 +5,9 @@
 - Two more plugins, ready to install from the release: Phone remote (a phone app: scan the code on screen to control play, pause, skip, volume and moods from the phone, and add it to the home screen) and Beat pulse (rings on the scene that pulse with the music).
 - Plugin API 2: plugins can control playback and volume, react to the music, add their own layer to the scene, move the ambiance window to another screen and add items to the Plugins menu. The guide is in docs/plugins.md.
 - New menu bar at the top: File, Plugins and Settings. Audio settings moved from the gear button to Settings > Audio.
+- The window now behaves like any Windows app: drag it to the sides or corners to snap it, use Win + arrows, hover the maximize button for snap layouts, double-click the header to maximize, and resize it from any border.
+- The window fits on half a screen: panels get narrower, and on small screens the library hides behind the Library button and the now playing bar gets compact.
+- New mini player: the button next to the volume opens a small window that stays on top, with the cover, title, controls, progress and volume. Resize it from a big cover down to a compact bar, and go back to the main window with its corner button.
 
 ## 2.3.1
 - After reopening the app, play starts the last song you listened to, inside its playlist if it came from one.
