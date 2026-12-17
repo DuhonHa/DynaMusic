@@ -6,5 +6,5 @@
       fx:controller="com.duhonha.dynamusic.controller.AmbianceToolbarController"
       spacing="8" alignment="CENTER_LEFT" styleClass="session-only">
     <SplitMenuButton fx:id="btnToggleAmbiance" text="Show ambiance" onAction="#onToggleAmbiance"
-                     styleClass="btn-menu"/>
+                     minWidth="-Infinity" styleClass="btn-menu"/>
 </HBox>
