@@ -1,0 +1,8 @@
+{
+  "id": "beat-pulse",
+  "name": "Beat pulse",
+  "version": "1.0.0",
+  "author": "DuhonHa",
+  "api": 2,
+  "description": "A scene layer that pulses with the music: rings that breathe with the bass and flash on each beat. Pick its color in the Plugins tab. Also a starting point for your own scene plugins."
+}

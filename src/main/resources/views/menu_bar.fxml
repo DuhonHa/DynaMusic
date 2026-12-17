@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+
+<MenuBar xmlns:fx="http://javafx.com/fxml/1"
+         fx:controller="com.duhonha.dynamusic.controller.MainMenuController"
+         styleClass="main-menu">
+    <Menu text="File">
+        <MenuItem text="Open music folder…" onAction="#onOpenFolder"/>
+        <SeparatorMenuItem/>
+        <MenuItem text="Exit" onAction="#onExit"/>
+    </Menu>
+    <Menu fx:id="pluginsMenu" text="Plugins">
+        <MenuItem text="Manage plugins…" onAction="#onManagePlugins"/>
+    </Menu>
+    <Menu text="Settings">
+        <MenuItem text="Audio…" onAction="#onAudioSettings"/>
+    </Menu>
+</MenuBar>

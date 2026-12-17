@@ -22,7 +22,9 @@ import javafx.scene.effect.ColorAdjust;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
@@ -76,6 +78,8 @@ public class AmbianceStage {
     private ImageView defaultBase;
     private MediaView mediaView;
     private Canvas             auraCanvas;
+    private final StackPane    pluginLayer = new StackPane();
+    private final StackPane    pluginBackgroundLayer = new StackPane();
     private ProgressIndicator  loadingIndicator;
 
     private MediaPlayer currentPlayer;
@@ -168,12 +172,17 @@ public class AmbianceStage {
         layer = buildBackgroundLayer();
         transitionOverlay = buildTransitionOverlay();
         root.getChildren().addAll(layer, transitionOverlay);
+        pluginBackgroundLayer.setMouseTransparent(true);
+        root.getChildren().add(pluginBackgroundLayer);
 
         auraCanvas.setMouseTransparent(true);
         auraCanvas.widthProperty().bind(scene.widthProperty());
         auraCanvas.heightProperty().bind(scene.heightProperty());
         root.getChildren().add(auraCanvas);
         auraRenderer.attach(auraCanvas);
+
+        pluginLayer.setPickOnBounds(false);
+        root.getChildren().add(pluginLayer);
 
         // Estilo inline obligatorio: el scene de ambiance no tiene stylesheet asociado
         loadingIndicator = new ProgressIndicator();
@@ -328,6 +337,27 @@ public class AmbianceStage {
 
     public boolean isVisible() {
         return visible && stage.isShowing();
+    }
+
+    public void addPluginOverlay(Pane overlay) {
+        if (!pluginLayer.getChildren().contains(overlay)) pluginLayer.getChildren().add(overlay);
+    }
+
+    public void removePluginOverlay(Pane overlay) {
+        pluginLayer.getChildren().remove(overlay);
+    }
+
+    public void addPluginBackground(Pane background) {
+        var layers = pluginBackgroundLayer.getChildren();
+        if (!layers.contains(background)) layers.add(background);
+    }
+
+    public void removePluginBackground(Pane background) {
+        pluginBackgroundLayer.getChildren().remove(background);
+    }
+
+    public WritableImage snapshot() {
+        return root.snapshot(null, null);
     }
 
     public void setOnVisibilityChanged(Consumer<Boolean> callback) {

@@ -28,9 +28,10 @@
                 </image>
             </ImageView>
             <Label text="DynaMusic" styleClass="window-title"/>
-            <fx:include fx:id="modeSwitch" source="mode_switch.fxml"/>
+            <fx:include fx:id="mainMenu" source="menu_bar.fxml"/>
             <Region HBox.hgrow="ALWAYS" />
-            <fx:include fx:id="audioSettings" source="audio_settings_button.fxml"/>
+            <fx:include fx:id="modeSwitch" source="mode_switch.fxml"/>
+            <Region minWidth="12" prefWidth="12"/>
             <Button text="—" onAction="#onMinimizeWindow" styleClass="btn-window-control"/>
             <Button fx:id="btnMaximize" text="▢" onAction="#onMaximizeRestoreWindow" styleClass="btn-window-control"/>
             <Button text="✕" onAction="#onCloseWindow" styleClass="btn-window-control, btn-window-close"/>
@@ -84,6 +85,16 @@
                                     <Insets top="10" right="4" bottom="4" left="4"/>
                                 </padding>
                                 <fx:include fx:id="playlistPanel" source="playlist_panel.fxml"/>
+                            </VBox>
+                        </content>
+                    </Tab>
+
+                    <Tab fx:id="pluginsTab" text="Plugins">
+                        <content>
+                            <VBox fx:id="pluginsList" spacing="14">
+                                <padding>
+                                    <Insets top="12" right="8" bottom="8" left="8"/>
+                                </padding>
                             </VBox>
                         </content>
                     </Tab>

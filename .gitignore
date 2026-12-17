@@ -40,3 +40,4 @@ output/
 
 ### Local logs ###
 *.log
+plugins/dist/

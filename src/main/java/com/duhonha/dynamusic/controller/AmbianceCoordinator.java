@@ -9,16 +9,25 @@ import com.duhonha.dynamusic.model.AuraConfig;
 import com.duhonha.dynamusic.model.AuraSlot;
 import com.duhonha.dynamusic.model.BackgroundConfig;
 import com.duhonha.dynamusic.model.BackgroundResolver;
+import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.model.Scene;
+import com.duhonha.dynamusic.plugin.PluginManager;
+import com.duhonha.dynamusic.plugin.api.AudioLevels;
+import com.duhonha.dynamusic.plugin.api.Mood;
 import com.duhonha.dynamusic.service.AudioFeatures;
 import javafx.application.Platform;
+import javafx.scene.image.Image;
+import javafx.scene.layout.Pane;
+import javafx.stage.Screen;
 import javafx.util.Duration;
 
 import java.io.File;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class AmbianceCoordinator {
@@ -28,6 +37,12 @@ public final class AmbianceCoordinator {
     private final SessionConfig session;
     private final Runnable saveSession;
     private final Supplier<AuraSlot> liveSlot;
+
+    private final PluginManager plugins = new PluginManager(new PluginHost());
+    private BiConsumer<TrackType, Boolean> moodRequester = (type, play) -> { };
+    private Predicate<TrackType> moodGate = type -> false;
+    private Mood lastMood = Mood.NORMAL;
+    private Supplier<AudioFeatures> audioSource = () -> AudioFeatures.SILENT;
 
     private boolean ffmpegAvailable = false;
     private BackgroundConfig appliedBackground;
@@ -71,6 +86,7 @@ public final class AmbianceCoordinator {
     }
 
     public void setAudioSource(Supplier<AudioFeatures> source) {
+        audioSource = source == null ? () -> AudioFeatures.SILENT : source;
         stage.setAudioSource(source);
     }
 
@@ -90,12 +106,119 @@ public final class AmbianceCoordinator {
         Map<AuraSlot, AuraConfig> auras = new EnumMap<>(AuraSlot.class);
         for (AuraSlot slot : AuraSlot.values()) auras.put(slot, scene.getAura(slot));
         stage.setAuras(auras);
+        trackMood(liveSlot.get());
         stage.setActiveSlot(liveSlot.get());
         showLiveBackground();
     }
 
+    public PluginManager plugins() {
+        return plugins;
+    }
+
+    public void setMoodRequester(BiConsumer<TrackType, Boolean> requester) {
+        this.moodRequester = requester == null ? (type, play) -> { } : requester;
+    }
+
+    public void setMoodGate(Predicate<TrackType> gate) {
+        this.moodGate = gate == null ? type -> false : gate;
+    }
+
+    public void startPlugins() {
+        plugins.startEnabled();
+    }
+
+    private Mood currentMood() {
+        Mood live = moodOf(liveSlot.get());
+        return live != null ? live : lastMood;
+    }
+
+    private void trackMood(AuraSlot slot) {
+        Mood mood = moodOf(slot);
+        if (mood == null || mood == lastMood) return;
+        lastMood = mood;
+        plugins.moodChanged(mood);
+    }
+
+    private static Mood moodOf(AuraSlot slot) {
+        if (slot == null || slot == AuraSlot.ON_DEMAND) return null;
+        return Mood.valueOf(slot.name());
+    }
+
+    private final class PluginHost implements PluginManager.Host {
+        @Override
+        public Mood currentMood() {
+            return AmbianceCoordinator.this.currentMood();
+        }
+
+        @Override
+        public boolean requestMood(Mood mood, boolean startPlaying) {
+            TrackType type = TrackType.valueOf(mood.name());
+            if (!moodGate.test(type)) return false;
+            moodRequester.accept(type, startPlaying);
+            return true;
+        }
+
+        @Override
+        public void attachOverlay(Pane overlay) {
+            stage.addPluginOverlay(overlay);
+        }
+
+        @Override
+        public void detachOverlay(Pane overlay) {
+            stage.removePluginOverlay(overlay);
+        }
+
+        @Override
+        public void attachBackground(Pane background) {
+            stage.addPluginBackground(background);
+        }
+
+        @Override
+        public void detachBackground(Pane background) {
+            stage.removePluginBackground(background);
+        }
+
+        @Override
+        public boolean isAmbianceVisible() {
+            return stage.isVisible();
+        }
+
+        @Override
+        public void showAmbiance() {
+            stage.show();
+        }
+
+        @Override
+        public void hideAmbiance() {
+            stage.hide();
+        }
+
+        @Override
+        public int screenCount() {
+            return Screen.getScreens().size();
+        }
+
+        @Override
+        public void moveAmbianceToScreen(int index) {
+            if (index >= 0 && index < screenCount()) stage.applyScreen(index);
+        }
+
+        @Override
+        public Image snapshotAmbiance() {
+            return stage.snapshot();
+        }
+
+        @Override
+        public AudioLevels audioLevels() {
+            AudioFeatures f = audioSource.get();
+            if (f == null) return AudioLevels.SILENT;
+            return new AudioLevels(f.bass(), f.mid(), f.high(), f.energy(), f.beatCount(), f.beatStrength());
+        }
+    }
+
     public void activateSlot(AuraSlot slot) {
         stage.setActiveSlot(slot);
+        trackMood(slot);
         applyBackgroundIfChanged(slot);
     }
 

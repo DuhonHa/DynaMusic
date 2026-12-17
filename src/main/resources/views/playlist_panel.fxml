@@ -16,6 +16,11 @@
         </Button>
         <Button fx:id="btnRenamePlaylist" text="Rename" minWidth="-Infinity" onAction="#onRenamePlaylist" styleClass="btn-secondary"/>
         <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary"/>
+        <Button fx:id="btnExportPlaylist" text="Export" minWidth="-Infinity" onAction="#onExportPlaylist" styleClass="btn-secondary">
+            <tooltip>
+                <Tooltip text="Drag to a folder to save as .m3u8, or click to copy it and paste it in a folder"/>
+            </tooltip>
+        </Button>
     </HBox>
 
     <StackPane fx:id="trackArea" VBox.vgrow="ALWAYS">
