@@ -123,6 +123,7 @@ public class MusicServiceStarter extends Application {
         MainWindow.sizeForScreen(stage);
 
         stage.show();
+        controller.installTray(stage);
 
         Platform.runLater(() -> controller.openFiles(launchFiles));
         Platform.runLater(controller::showWhatsNew);
@@ -133,6 +134,7 @@ public class MusicServiceStarter extends Application {
     }
 
     private static void bringToFront(Stage stage) {
+        stage.show();
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();

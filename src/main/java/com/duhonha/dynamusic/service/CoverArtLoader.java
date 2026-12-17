@@ -48,17 +48,16 @@ public final class CoverArtLoader {
             onResult.accept(Optional.empty());
             return;
         }
-        final boolean[] embeddedShown = {false};
-        showFolderCover(track.getAbsoluteFile().getParentFile(), request, embeddedShown, onResult);
         TagFormat format = AudioFormat.tagFormatOf(track);
-        if (format != TagFormat.NONE) readEmbeddedArt(track, format, request, embeddedShown, onResult);
+        CoverRequest pending = new CoverRequest(request, format != TagFormat.NONE, onResult);
+        showFolderCover(track.getAbsoluteFile().getParentFile(), pending);
+        if (format != TagFormat.NONE) readEmbeddedArt(track, format, pending);
     }
 
-    private void showFolderCover(File folder, int request, boolean[] embeddedShown,
-                                 Consumer<Optional<Image>> onResult) {
+    private void showFolderCover(File folder, CoverRequest pending) {
         Optional<Image> cached = folder == null ? Optional.empty() : folderCovers.get(folder);
         if (cached != null) {
-            onResult.accept(cached);
+            pending.folderFound(cached);
             return;
         }
         io.submit(() -> {
@@ -67,26 +66,56 @@ public final class CoverArtLoader {
                 Optional<Image> image = file.map(f -> new Image(f.toURI().toString(), decodePixels, decodePixels,
                         true, true, true));
                 if (folder != null) folderCovers.put(folder, image);
-                if (requests.isCurrent(request) && !embeddedShown[0]) onResult.accept(image);
+                pending.folderFound(image);
             });
         });
     }
 
-    private void readEmbeddedArt(File track, TagFormat format, int request, boolean[] embeddedShown,
-                                 Consumer<Optional<Image>> onResult) {
+    private void readEmbeddedArt(File track, TagFormat format, CoverRequest pending) {
         io.submit(() -> {
-            Optional<Image> image = CoverReader.read(track, format).map(this::decode)
-                    .filter(decoded -> !decoded.isError());
-            if (image.isEmpty()) return;
-            Platform.runLater(() -> {
-                if (!requests.isCurrent(request)) return;
-                embeddedShown[0] = true;
-                onResult.accept(image);
-            });
+            Optional<Image> image = Optional.empty();
+            try {
+                image = CoverReader.read(track, format).map(this::decode).filter(decoded -> !decoded.isError());
+            } finally {
+                Optional<Image> found = image;
+                Platform.runLater(() -> pending.embeddedFound(found));
+            }
         });
     }
 
     private Image decode(byte[] bytes) {
         return new Image(new ByteArrayInputStream(bytes), decodePixels, decodePixels, true, true);
+    }
+
+    private final class CoverRequest {
+
+        private final int ticket;
+        private final Consumer<Optional<Image>> onResult;
+        private boolean embeddedPending;
+        private boolean embeddedShown = false;
+        private Optional<Image> folderCover;
+
+        CoverRequest(int ticket, boolean embeddedPending, Consumer<Optional<Image>> onResult) {
+            this.ticket = ticket;
+            this.embeddedPending = embeddedPending;
+            this.onResult = onResult;
+        }
+
+        void folderFound(Optional<Image> image) {
+            folderCover = image;
+            if (!requests.isCurrent(ticket) || embeddedShown) return;
+            if (image.isPresent() || !embeddedPending) onResult.accept(image);
+        }
+
+        void embeddedFound(Optional<Image> image) {
+            embeddedPending = false;
+            if (!requests.isCurrent(ticket)) return;
+            if (image.isPresent()) {
+                embeddedShown = true;
+                onResult.accept(image);
+            } else if (folderCover != null && folderCover.isEmpty()) {
+                onResult.accept(folderCover);
+            }
+        }
     }
 }

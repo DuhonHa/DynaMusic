@@ -222,7 +222,6 @@ public final class NowPlayingBarController {
     private void showCover(File file) {
         if (Objects.equals(file, shownCoverFile)) return;
         shownCoverFile = file;
-        cover.setImage(placeholder);
         coverArt.load(file, image -> cover.setImage(image.orElse(placeholder)));
     }
 }

@@ -30,6 +30,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
@@ -49,7 +50,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML private VBox mainRoot;
     @FXML private SplitPane mainSplit;
     @FXML private VBox leftPanel;
-    @FXML private VBox rightPanel;
     @FXML private ToggleButton btnToggleLibrary;
 
     @FXML private UpdateBarController updateBarController;
@@ -88,11 +88,13 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private boolean applyingSession = false;
 
     private final PauseTransition saveDebounce = new PauseTransition(Duration.millis(400));
+    private Runnable trayCleanup = () -> { };
     private final AppShutdown appShutdown = new AppShutdown(List.of(
             musicService::stopOutputWatch,
             new PlaybackShutdown(musicService::playersForShutdown)::run,
             () -> { if (saveDebounce.getStatus() == Animation.Status.RUNNING) manager.save(sessionConfig); },
             () -> ambiance.plugins().shutdown(),
+            () -> trayCleanup.run(),
             () -> UpdateManager.get().launchPendingInstaller(), AppShutdown::exit));
 
     private final MoodTrackLoader trackLoader = new MoodTrackLoader(
@@ -127,7 +129,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void initialize() {
         libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, btnToggleLibrary,
                 this::onLibraryDividerMoved);
-        new ResponsiveLayout(mainRoot, rightPanel, libraryVisibility, () -> !sessionConfig.isLibraryCollapsed())
+        new ResponsiveLayout(mainRoot, libraryVisibility)
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
         youTubeBarController.attach(this);
@@ -606,6 +608,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
         libraryPanelController.restoreFolder(cfg.getLastFolderPath(), cfg.getLibraryRoot());
         sessionConfig.setLibraryCollapsed(cfg.isLibraryCollapsed());
+        sessionConfig.setMinimizeToTray(cfg.isMinimizeToTray());
         sessionConfig.setLibraryDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.setDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.set(!cfg.isLibraryCollapsed());
@@ -638,6 +641,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             sceneBarController.refresh();
             applyScene(sessionConfig.getActiveScene());
         });
+    }
+
+    public void installTray(Stage stage) {
+        mainMenuController.showMinimizeToTray();
+        trayCleanup = TrayControls.install(this, stage, this::shutdownApp, mainMenuController.minimizeToTray());
     }
 
     @Override

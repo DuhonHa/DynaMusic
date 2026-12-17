@@ -1,7 +1,10 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.plugin.PluginManager;
+import javafx.beans.property.BooleanProperty;
 import javafx.fxml.FXML;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -19,15 +22,28 @@ public final class MainMenuController {
         Window window();
 
         void shutdownApp();
+
+        SessionConfig session();
+
+        void saveSession();
     }
 
     @FXML private Menu pluginsMenu;
+    @FXML private CheckMenuItem minimizeToTray;
 
     private final SeparatorMenuItem pluginSeparator = new SeparatorMenuItem();
     private Host host;
 
     void attach(Host host) {
         this.host = host;
+    }
+
+    BooleanProperty minimizeToTray() {
+        return minimizeToTray.selectedProperty();
+    }
+
+    void showMinimizeToTray() {
+        minimizeToTray.setSelected(host.session().isMinimizeToTray());
     }
 
     void addPluginItem(MenuItem item) {
@@ -55,6 +71,12 @@ public final class MainMenuController {
     @FXML
     private void onManagePlugins() {
         PluginsWindow.show(host.window(), host.plugins());
+    }
+
+    @FXML
+    private void onMinimizeToTray() {
+        host.session().setMinimizeToTray(minimizeToTray.isSelected());
+        host.saveSession();
     }
 
     @FXML
