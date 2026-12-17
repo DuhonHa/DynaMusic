@@ -1,0 +1,49 @@
+.boss-bar {
+    -fx-background-color: rgba(18, 18, 22, 0.82);
+    -fx-border-color: #2d2d35;
+    -fx-border-width: 1px;
+    -fx-padding: 8px 12px;
+    -fx-font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.boss-bar-name {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.boss-bar-status {
+    -fx-text-fill: #b0b0b8;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.boss-bar-track {
+    -fx-background-color: #2a2a32;
+    -fx-border-color: #4f4f5c;
+    -fx-border-width: 1px;
+}
+.boss-bar-fill {
+    -fx-background-color: linear-gradient(to bottom, #e04b4b, #a52a2a);
+}
+.boss-bar.low .boss-bar-fill {
+    -fx-background-color: linear-gradient(to bottom, #ff7a3d, #c4401a);
+}
+.boss-bar.defeated .boss-bar-fill {
+    -fx-background-color: #4f4f5c;
+}
+.boss-bar.defeated .boss-bar-name {
+    -fx-text-fill: #808085;
+}
+.boss-bar-trail {
+    -fx-background-color: #f2d6a0;
+}
+.boss-controls {
+    -fx-padding: 10px 0px 4px 0px;
+}
+.boss-controls .label {
+    -fx-text-fill: #b0b0b8;
+}
+.boss-controls .boss-controls-hp {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-min-width: 110px;
+}

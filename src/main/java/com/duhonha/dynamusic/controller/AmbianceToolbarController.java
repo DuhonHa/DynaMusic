@@ -1,6 +1,7 @@
 package com.duhonha.dynamusic.controller;
 
 import com.duhonha.dynamusic.config.SessionConfig;
+import com.duhonha.dynamusic.enums.TrackType;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.control.RadioMenuItem;
@@ -19,6 +20,12 @@ public final class AmbianceToolbarController {
         SessionConfig session();
 
         void saveSession();
+
+        void switchTrack(TrackType type, boolean startPlaying);
+
+        default boolean canSwitchTrack(TrackType type) {
+            return false;
+        }
     }
 
 
@@ -32,6 +39,9 @@ public final class AmbianceToolbarController {
     void attach(Host host) {
         this.host = host;
         host.ambiance().setOnVisibilityChanged(this::showVisibility);
+        host.ambiance().setMoodRequester(host::switchTrack);
+        host.ambiance().setMoodGate(host::canSwitchTrack);
+        host.ambiance().startPlugins();
         populateScreenMenu();
         Screen.getScreens().addListener((ListChangeListener<Screen>) change ->
             restoreScreen(host.session().getAmbianceScreenIndex()));

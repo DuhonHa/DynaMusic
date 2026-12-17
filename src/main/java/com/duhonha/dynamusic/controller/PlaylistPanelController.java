@@ -8,8 +8,11 @@ import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.PlaylistItem;
 import com.duhonha.dynamusic.service.AudioFileCollector;
 import com.duhonha.dynamusic.service.FfmpegLocator;
+import com.duhonha.dynamusic.service.M3uPlaylist;
 import com.duhonha.dynamusic.service.MusicService;
+import com.duhonha.dynamusic.service.PlaylistImport;
 import com.duhonha.dynamusic.service.PlaylistManager;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -18,10 +21,21 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -58,11 +72,17 @@ public final class PlaylistPanelController {
     private static final String EMPTY_LIST_HINT = "Drag tracks or folders here";
     private static final String DEFAULT_PLAYLIST_NAME = "New playlist";
     private static final String NAME_REJECTED_MESSAGE = "Name already exists or is blank.";
+    private static final String EXPORT_TEXT = "Export";
+    private static final String EXPORT_COPIED_TEXT = "Copied";
+    private static final KeyCombination COPY = new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN);
+
+    private final PauseTransition exportFeedback = new PauseTransition(Duration.seconds(1.5));
 
     @FXML private ComboBox<String> cmbPlaylist;
     @FXML private ListView<PlaylistRow> lstPlaylistTracks;
     @FXML private Label lblTrackCounter;
     @FXML private Button btnSaveQueue;
+    @FXML private Button btnExportPlaylist;
     @FXML private StackPane trackArea;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -91,6 +111,7 @@ public final class PlaylistPanelController {
         host.musicService().tags().onLoaded(this::refreshRowLabels);
         FfmpegLocator.onResolved(() -> Platform.runLater(lstPlaylistTracks::refresh));
         lstPlaylistTracks.setPlaceholder(emptyListHint());
+        installExport();
         lstPlaylistTracks.setOnDragEntered(e -> dragActivity.begin());
         lstPlaylistTracks.setOnDragExited(e -> dragActivity.end());
         lstPlaylistTracks.setCellFactory(lv -> new PlaylistTrackCell(trackHost, host));
@@ -259,7 +280,8 @@ public final class PlaylistPanelController {
         });
     }
 
-    void playFolders(List<File> items) {
+    void playFolders(List<File> dropped) {
+        List<File> items = withoutPlaylists(dropped);
         if (items.isEmpty()) return;
         File first = items.get(0);
         File named = first.isDirectory() ? first : first.getAbsoluteFile().getParentFile();
@@ -375,7 +397,9 @@ public final class PlaylistPanelController {
         return target == null ? "+  New playlist…" : "+  Add to \"" + target + "\"";
     }
 
-    private void addDroppedToPlaylist(List<File> dropped) {
+    private void addDroppedToPlaylist(List<File> files) {
+        List<File> dropped = withoutPlaylists(files);
+        if (dropped.isEmpty()) return;
         String target = savedTarget();
         if (target == null) target = promptNewName().orElse(null);
         if (target == null) return;
@@ -453,5 +477,118 @@ public final class PlaylistPanelController {
 
     private void persist() {
         host.persistPlaylists();
+    }
+
+    void importPlaylists(List<File> files) {
+        List<File> playlists = files.stream()
+                .filter(M3uPlaylist::isPlaylistFile)
+                .filter(file -> !PlaylistExport.isExportFile(file))
+                .toList();
+        if (playlists.isEmpty()) return;
+        Optional<Path> root = libraryRoot();
+        CompletableFuture.supplyAsync(() -> PlaylistImport.readAll(playlists, root), ioExecutor)
+                .whenComplete((results, error) -> Platform.runLater(() -> {
+                    if (error != null) {
+                        new Alert(Alert.AlertType.WARNING, "Could not read the playlist: " + error.getMessage())
+                                .showAndWait();
+                        return;
+                    }
+                    confirmImport(results);
+                }));
+    }
+
+    private List<File> withoutPlaylists(List<File> dropped) {
+        List<File> playlists = dropped.stream().filter(M3uPlaylist::hasPlaylistExtension).toList();
+        if (playlists.isEmpty()) return dropped;
+        importPlaylists(playlists);
+        return dropped.stream().filter(file -> !M3uPlaylist.hasPlaylistExtension(file)).toList();
+    }
+
+    private Optional<Path> libraryRoot() {
+        String root = host.session().getLibraryRoot();
+        if (root == null || root.isBlank()) return Optional.empty();
+        try {
+            return Optional.of(Path.of(root));
+        } catch (InvalidPathException e) {
+            return Optional.empty();
+        }
+    }
+
+    private void confirmImport(List<PlaylistImport.Result> results) {
+        List<PlaylistImport.Result> readable = results.stream().filter(result -> !result.failed()).toList();
+        if (readable.isEmpty() && results.isEmpty()) return;
+        List<String> names = new ArrayList<>();
+        for (PlaylistImport.Result result : readable) {
+            names.add(ImportSummary.freeName(result.suggestedName(),
+                    candidate -> playlistManager.findByName(candidate).isPresent()
+                            || names.stream().anyMatch(candidate::equalsIgnoreCase)));
+        }
+        Alert confirm = new Alert(readable.isEmpty() ? Alert.AlertType.WARNING : Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Import playlists");
+        confirm.setHeaderText(ImportSummary.header(readable.size()));
+        confirm.setContentText(ImportSummary.body(results, names));
+        confirm.setResizable(true);
+        Optional<ButtonType> answer = confirm.showAndWait();
+        if (readable.isEmpty() || answer.filter(b -> b == ButtonType.OK).isEmpty()) return;
+        String first = null;
+        for (int i = 0; i < readable.size(); i++) {
+            if (playlistManager.createPlaylist(names.get(i)) == null) continue;
+            playlistManager.addItems(names.get(i), readable.get(i).items());
+            if (first == null) first = names.get(i);
+        }
+        if (first == null) return;
+        activatePlaylist(first);
+        refresh();
+        persist();
+    }
+
+    private void installExport() {
+        btnExportPlaylist.setOnDragDetected(event -> {
+            exportSelected().ifPresent(file -> {
+                Dragboard board = btnExportPlaylist.startDragAndDrop(TransferMode.COPY);
+                ClipboardContent content = new ClipboardContent();
+                content.putFiles(List.of(file));
+                board.setContent(content);
+            });
+            event.consume();
+        });
+        cmbPlaylist.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (!COPY.match(event)) return;
+            copyExportToClipboard();
+            event.consume();
+        });
+    }
+
+    @FXML
+    private void onExportPlaylist() {
+        if (copyExportToClipboard()) {
+            btnExportPlaylist.setText(EXPORT_COPIED_TEXT);
+            exportFeedback.setOnFinished(e -> btnExportPlaylist.setText(EXPORT_TEXT));
+            exportFeedback.playFromStart();
+        }
+    }
+
+    private boolean copyExportToClipboard() {
+        Optional<File> file = exportSelected();
+        file.ifPresent(exported -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putFiles(List.of(exported));
+            Clipboard.getSystemClipboard().setContent(content);
+        });
+        return file.isPresent();
+    }
+
+    private Optional<File> exportSelected() {
+        String name = cmbPlaylist.getValue();
+        if (name == null || playlistManager.isTransientActive()) return Optional.empty();
+        return playlistManager.findByName(name).flatMap(playlist -> {
+            try {
+                return Optional.of(PlaylistExport.write(playlist.getName(), playlist.getItems()));
+            } catch (IOException e) {
+                String message = "Could not export the playlist: " + e.getMessage();
+                Platform.runLater(() -> new Alert(Alert.AlertType.WARNING, message).showAndWait());
+                return Optional.empty();
+            }
+        });
     }
 }

@@ -220,6 +220,13 @@ public class PlaylistManager {
         });
     }
 
+    public void addItems(String playlistName, List<PlaylistItem> items) {
+        findByName(playlistName).ifPresent(pl -> {
+            items.forEach(pl::addItem);
+            if (isActive(pl)) rebuildOrder();
+        });
+    }
+
     public void removeTrack(String playlistName, int index) {
         findByName(playlistName).ifPresent(playlist -> removeFrom(playlist, index));
     }

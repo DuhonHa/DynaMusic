@@ -635,6 +635,10 @@ public class MusicService {
      * No-op mientras el modo activo sea PLAYLIST (T-08).
      */
     public void switchTrack(TrackType newTrack) {
+        switchTrack(newTrack, true);
+    }
+
+    public void switchTrack(TrackType newTrack, boolean play) {
         if (mode != PlaybackMode.MOOD) return; // guard T-08
         if (!players.containsKey(newTrack)) return;
 
@@ -657,7 +661,7 @@ public class MusicService {
         Playback nextPlayer = players.get(newTrack);
         attachSpectrumListener(nextPlayer);
         nextPlayer.seek(currentTime);
-        nextPlayer.play();
+        if (play) nextPlayer.play();
 
         notifyPlaybackChanged();
     }

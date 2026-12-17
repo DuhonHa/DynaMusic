@@ -879,3 +879,57 @@
     -fx-font-size: 16px;
     -fx-font-weight: bold;
 }
+
+.plugins-hint {
+    -fx-text-fill: #8a8a94;
+}
+
+.plugins-name {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+
+.plugins-description {
+    -fx-text-fill: #b0b0b8;
+}
+
+.main-menu {
+    -fx-background-color: transparent;
+    -fx-padding: 0 0 0 8px;
+}
+.main-menu .menu {
+    -fx-background-color: transparent;
+    -fx-padding: 3px 9px;
+    -fx-background-radius: 0;
+}
+.main-menu .menu .label {
+    -fx-text-fill: #c8c8d0;
+    -fx-font-size: 12px;
+}
+.main-menu .menu:hover,
+.main-menu .menu:showing {
+    -fx-background-color: #2f2f38;
+}
+.main-menu .menu:hover .label,
+.main-menu .menu:showing .label {
+    -fx-text-fill: #ffffff;
+}
+.plugins-drop {
+    -fx-border-color: #4f4f5c;
+    -fx-border-style: dashed;
+    -fx-border-width: 1px;
+    -fx-padding: 18px 8px;
+    -fx-text-fill: #b0b0b8;
+}
+.plugins-status {
+    -fx-text-fill: #e0e0e0;
+}
+.plugins-scroll,
+.plugins-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.plugins-row {
+    -fx-padding: 8px;
+    -fx-border-color: #2d2d35;
+    -fx-border-width: 1px;
+}

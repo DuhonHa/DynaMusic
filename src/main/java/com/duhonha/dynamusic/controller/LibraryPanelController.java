@@ -200,6 +200,10 @@ public final class LibraryPanelController {
         Platform.runLater(this::rebuildTree);
     }
 
+    void openFolder() {
+        onOpenFolder();
+    }
+
     @FXML
     private void onOpenFolder() {
         DirectoryChooser chooser = new DirectoryChooser();

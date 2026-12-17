@@ -1,0 +1,8 @@
+{
+  "id": "boss-health-bar",
+  "name": "Boss health bar",
+  "version": "1.0.0",
+  "author": "DuhonHa",
+  "api": 1,
+  "description": "A boss health bar on the scene. The audience sees only the name and the bar; you set damage and HP from the Plugins tab."
+}
