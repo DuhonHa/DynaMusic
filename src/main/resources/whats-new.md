@@ -1,3 +1,16 @@
+## 2.4.0
+- Drop .m3u or .m3u8 playlists on the window to import them. DynaMusic finds the songs even if they were moved to another folder or another PC, and shows how many it found before saving.
+- The new Export button in the playlists panel saves a playlist as .m3u8: drag it to a folder, or click it and paste.
+- Plugins: install them from the new Plugins menu by dropping or pasting a plugin .jar, and uninstall them from the same window. Their controls show in the new Plugins tab, in Listen and Session. The boss health bar is the first plugin: the audience sees only the name and a bar that drains with an animation, while you set damage and HP from the tab. At 30% it can switch to Raged, with or without starting the music.
+- Two more plugins, ready to install from the release: Phone remote (a phone app: scan the code on screen to control play, pause, skip, volume and moods from the phone, and add it to the home screen) and Beat pulse (rings on the scene that pulse with the music).
+- Plugin API 2: plugins can control playback and volume, react to the music, add their own layer to the scene, move the ambiance window to another screen and add items to the Plugins menu. The guide is in docs/plugins.md.
+- New menu bar at the top: File, Plugins and Settings. Audio settings moved from the gear button to Settings > Audio.
+- The window now behaves like any Windows app: drag it to the sides or corners to snap it, use Win + arrows, hover the maximize button for snap layouts, double-click the header to maximize, and resize it from any border.
+- The window fits on half a screen: panels get narrower, and on small screens the library sits above the playlists in one column and the now playing bar gets compact.
+- New mini player: the button next to the volume opens a small window that stays on top, with the cover, title, controls, progress and volume. Resize it from a big cover down to a compact bar, and go back to the main window with its corner button.
+- Settings > Minimize to tray: when it is on, minimizing hides DynaMusic next to the clock and the music keeps playing. Click the icon to bring the window back as it was, or right-click it for play, pause, previous, next and exit.
+- Changing songs no longer flashes the placeholder image before the new cover shows.
+
 ## 2.3.1
 - After reopening the app, play starts the last song you listened to, inside its playlist if it came from one.
 - Albums without cover art show the DynaMusic image instead of an empty box.

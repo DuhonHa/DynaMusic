@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1e1e24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DynaMusic">
+<link rel="manifest" href="/manifest.webmanifest?k={{KEY}}">
+<link rel="icon" type="image/png" href="/remote-icon-192.png">
+<link rel="apple-touch-icon" href="/remote-icon-180.png">
+<title>DynaMusic Remote</title>
+<style>
+  :root { color-scheme: dark; --green: #2ecc71; --red: #e74c3c; --card: #2a2a33; --muted: #9a9aa8; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #1e1e24; color: #e8e8ee;
+         display: flex; flex-direction: column; gap: 18px; user-select: none;
+         padding: calc(16px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+                  calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 15px; color: var(--green); margin: 0; letter-spacing: 1px; }
+  .conn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; }
+  .conn.ok .dot { background: var(--green); }
+  .conn.lost .dot { background: var(--red); }
+  .now { background: var(--card); border-radius: 16px; padding: 16px; min-height: 96px; }
+  .title { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+  .detail { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .source { display: inline-block; font-size: 11px; color: var(--green); margin-top: 10px;
+            border: 1px solid #2f5a42; border-radius: 999px; padding: 2px 8px; }
+  .source:empty { display: none; }
+  .transport { display: flex; gap: 12px; }
+  button { flex: 1; border: 0; border-radius: 16px; background: #2f2f3a; color: inherit; font: inherit;
+           font-size: 24px; padding: 20px 0; touch-action: manipulation; transition: transform .08s, background .15s; }
+  button:active { transform: scale(.96); background: #3d3d4a; }
+  button:disabled { opacity: .4; }
+  .play { background: var(--green); color: #10261a; flex: 1.4; }
+  .play:active { background: #27b463; }
+  .volume { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 16px; padding: 14px 16px; }
+  .volume span { font-size: 13px; color: var(--muted); min-width: 36px; text-align: right; }
+  input[type=range] { flex: 1; accent-color: var(--green); height: 28px; }
+  .label { font-size: 12px; color: var(--muted); letter-spacing: .5px; text-transform: uppercase; margin-bottom: -8px; }
+  .moods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .moods button { font-size: 15px; padding: 18px 0; }
+  .moods button.on { box-shadow: inset 0 0 0 2px var(--green); background: #24372c; }
+  .moods button[data-mood=RAGED].on { box-shadow: inset 0 0 0 2px var(--red); background: #3a2424; }
+  .message { color: #ff9b9b; font-size: 13px; min-height: 1.2em; text-align: center; }
+  .install { font-size: 12px; color: var(--muted); text-align: center; margin-top: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DYNAMUSIC</h1>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">Connecting…</span></div>
+</header>
+<section class="now">
+  <div class="title" id="title">…</div>
+  <div class="detail" id="detail"></div>
+  <div class="source" id="source"></div>
+</section>
+<section class="transport">
+  <button onclick="send('previous')" aria-label="Previous">&#9198;</button>
+  <button class="play" id="play" onclick="send('toggle')" aria-label="Play or pause">&#9654;</button>
+  <button onclick="send('next')" aria-label="Next">&#9197;</button>
+</section>
+<section class="volume">
+  <span aria-hidden="true">&#128264;</span>
+  <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+  <span id="volumeText">–</span>
+</section>
+<div class="label">Mood</div>
+<section class="moods">
+  <button data-mood="PAUSED" onclick="send('mood', 'PAUSED')">Paused</button>
+  <button data-mood="NORMAL" onclick="send('mood', 'NORMAL')">Normal</button>
+  <button data-mood="RAGED" onclick="send('mood', 'RAGED')">Raged</button>
+  <button data-mood="ADVANTAGE" onclick="send('mood', 'ADVANTAGE')">Advantage</button>
+</section>
+<div class="message" id="message"></div>
+<div class="install" id="install">Tip: use “Add to Home screen” in your browser menu to keep this as an app.</div>
+<script>
+  const key = new URLSearchParams(location.search).get('k') || '';
+  const $ = id => document.getElementById(id);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) $('install').hidden = true;
+  let dragging = false;
+  let failures = 0;
+  const volume = $('volume');
+  volume.addEventListener('input', () => { dragging = true; $('volumeText').textContent = Math.round(volume.value * 100) + '%'; });
+  volume.addEventListener('change', () => send('volume', volume.value));
+
+  function connected(ok, text) {
+    $('conn').className = 'conn ' + (ok ? 'ok' : 'lost');
+    $('connText').textContent = text;
+    document.querySelectorAll('button').forEach(b => b.disabled = !ok);
+  }
+  function show(s) {
+    $('title').textContent = s.title || 'Nothing playing';
+    $('detail').textContent = s.detail || '';
+    $('source').textContent = s.source || '';
+    $('play').innerHTML = s.playing ? '&#10074;&#10074;' : '&#9654;';
+    if (!dragging && typeof s.volume === 'number') {
+      volume.value = s.volume;
+      $('volumeText').textContent = Math.round(s.volume * 100) + '%';
+    }
+    document.querySelectorAll('[data-mood]').forEach(b => b.classList.toggle('on', b.dataset.mood === s.mood));
+  }
+  async function call(path, method) {
+    const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(key),
+                          { method, cache: 'no-store' });
+    if (r.status === 403) throw Object.assign(new Error('expired'), { expired: true });
+    return { ok: r.ok, state: await r.json() };
+  }
+  function fail(e) {
+    if (e && e.expired) {
+      connected(false, 'Link expired');
+      $('message').textContent = 'This link no longer works. Scan the code again in DynaMusic (Plugins tab).';
+      return;
+    }
+    failures++;
+    if (failures >= 2) {
+      connected(false, 'Reconnecting…');
+      $('message').textContent = 'Can’t reach DynaMusic. Check that the PC is on and on the same Wi-Fi.';
+    }
+  }
+  async function refresh() {
+    try {
+      show((await call('/state', 'GET')).state);
+      failures = 0;
+      connected(true, 'Connected');
+      $('message').textContent = '';
+    } catch (e) { fail(e); }
+  }
+  async function send(action, value) {
+    dragging = false;
+    if (navigator.vibrate) navigator.vibrate(12);
+    let path = '/command?do=' + action;
+    if (value !== undefined) path += '&value=' + encodeURIComponent(value);
+    try {
+      const r = await call(path, 'POST');
+      show(r.state);
+      $('message').textContent = r.ok ? '' : (action === 'mood' ? 'Moods change only in Session mode.' : 'That didn’t work.');
+    } catch (e) { fail(e); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  if (!key) {
+    connected(false, 'Not linked');
+    $('message').textContent = 'Open this app by scanning the code in DynaMusic (Plugins tab).';
+  } else {
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+  }
+</script>
+</body>
+</html>

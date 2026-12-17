@@ -26,6 +26,7 @@ Personal, non-commercial project.
 - **Ambiance window** to show on another monitor.
 - **Play now and playlists** to play any track outside the moods.
 - **YouTube**: search and download audio from the app.
+- **Plugins**: install add-ons such as a boss health bar, a phone remote or scene effects, or write your own.
 
 ## Install
 
@@ -47,6 +48,32 @@ Optional: **Node.js** or **Deno** improve YouTube downloads.
 | Remove the background | **Edit scene** → **Background** → **Remove** |
 | Tweak the aura live | **Live aura** strip |
 | Ambiance window | **Show/Hide ambiance**; the arrow picks the monitor |
+| Mini player | Button next to the volume. Always on top; drag it by the cover, resize it, or use the arrows to switch between the cover and a compact bar. The corner button goes back to the main window |
+| Arrange the window | Drag the header to a screen edge or corner, use **Win + arrows**, or hover the maximize button for Windows snap layouts. On a narrow window the library stacks above the playlists; **Library** hides it |
+| Keep it in the tray | **Settings > Minimize to tray**, then minimize; click the tray icon to come back, right-click it for the controls |
+
+## Plugins
+
+Plugins add features to DynaMusic and are installed separately. Open **Plugins > Manage plugins…** and drop a plugin `.jar` on the window, or copy it and press **Ctrl+V** there. Turn it on with its switch; its controls show in the **Plugins** tab. Uninstall it from the same window.
+
+The plugins made for DynaMusic are in [`plugins/ready-to-install`](plugins/ready-to-install) and attached to each release:
+
+| Plugin | What it does |
+|---|---|
+| Boss health bar | A boss bar on the scene; the audience sees only the name and the bar, you set the HP backstage. |
+| Phone remote | A phone app (DynaMusic Remote): scan the code on screen and control play, pause, skip, volume and moods from the phone on the same Wi-Fi. It can be added to the home screen and reconnects by itself. |
+| Beat pulse | Rings on the scene that pulse with the music. |
+
+### Creating a plugin
+
+A plugin is a Java module packaged as a `.jar` with a `dynamusic-plugin.json` manifest. It can draw on the scene or add its own scene layer, react to the music, control playback and volume, change the mood, move the ambiance window to another screen, add menu items and keep its own settings.
+
+```bash
+./mvnw install -DskipTests
+./mvnw -f plugins/pom.xml package
+```
+
+Start by copying one of the projects in [`plugins/`](plugins). The full guide, with the manifest, the API and the build steps, is in [docs/plugins.md](docs/plugins.md).
 
 ## Audio formats
 
@@ -56,7 +83,7 @@ Optional: **Node.js** or **Deno** improve YouTube downloads.
 
 **Quality:** 24-bit audio is kept, with no dither or truncation to 16 bits. Below the title you can see the format, bit depth, sample rate and bitrate of the original file, highlighted when it is high-res (more than 16 bits or more than 48 kHz).
 
-**Cache:** FLAC files and formats that go through ffmpeg are converted once to WAV in `%APPDATA%\DynaMusic\cache\audio`. The second play is instant and the next track in a playlist is prepared ahead of time. The maximum size ranges from 512 MB to 20 GB (2 GB by default) and is set with the gear in the window header, which also shows the space used and lets you clear the cache. When it fills up, the least recently used files are deleted first.
+**Cache:** FLAC files and formats that go through ffmpeg are converted once to WAV in `%APPDATA%\DynaMusic\cache\audio`. The second play is instant and the next track in a playlist is prepared ahead of time. The maximum size ranges from 512 MB to 20 GB (2 GB by default) and is set in **Settings > Audio…**, which also shows the space used and lets you clear the cache. When it fills up, the least recently used files are deleted first.
 
 **Tags:** title, artist, album and embedded cover art are read from FLAC, MP3, OGG, Opus and M4A. YouTube downloads are saved as MP3.
 

@@ -21,7 +21,8 @@ class FileOpenerTest {
             (file, title) -> events.add("play " + file.getName() + " " + title),
             folder -> events.add("folder " + folder.getName()),
             file -> events.add("reveal " + file.getName()),
-            folders -> events.add("queue " + folders.size()));
+            folders -> events.add("queue " + folders.size()),
+            playlists -> events.add("import " + playlists.size()));
 
     @Test
     void aFileIsRevealedThenPlayedWithoutATitle() throws IOException {
@@ -49,6 +50,16 @@ class FileOpenerTest {
         opener.open(List.of(song, folder));
 
         assertEquals(List.of("folder music", "reveal a.wav", "play a.wav null"), events);
+    }
+
+    @Test
+    void playlistFilesAreImportedWithoutPlayingAnything() throws IOException {
+        File first = Files.writeString(dir.resolve("one.m3u8"), "#EXTM3U").toFile();
+        File second = Files.writeString(dir.resolve("two.M3U"), "#EXTM3U").toFile();
+
+        opener.open(List.of(first, second));
+
+        assertEquals(List.of("import 2"), events);
     }
 
     @Test

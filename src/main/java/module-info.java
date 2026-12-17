@@ -1,8 +1,9 @@
 module com.duhonha.dynamusic {
     requires java.net.http;
+    requires jdk.httpserver;
 
     // Dependencias de JavaFX
-    requires javafx.controls;
+    requires transitive javafx.controls;
     requires javafx.fxml;
     requires javafx.media;
 
@@ -17,7 +18,7 @@ module com.duhonha.dynamusic {
     requires jflac.codec;
 
     // Gson: serialización JSON para persistencia de sesión (G3)
-    requires com.google.gson;
+    requires transitive com.google.gson;
 
     // Punto de entrada de la aplicación (Application.launch lo necesita)
     exports com.duhonha.dynamusic;
@@ -35,4 +36,10 @@ module com.duhonha.dynamusic {
 
     // Reflective access para Gson sobre las POJOs del modelo (Playlist, etc.)
     opens com.duhonha.dynamusic.model to com.google.gson;
+
+    opens com.duhonha.dynamusic.plugin to com.google.gson;
+
+    exports com.duhonha.dynamusic.plugin.api;
+
+    uses com.duhonha.dynamusic.plugin.api.DynaPlugin;
 }

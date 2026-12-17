@@ -5,7 +5,6 @@ import com.duhonha.dynamusic.audio.cache.CacheLimit;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.service.MusicService;
 import javafx.application.Platform;
-import javafx.fxml.FXML;
 import javafx.stage.Window;
 
 public final class AudioSettingsController {
@@ -31,8 +30,7 @@ public final class AudioSettingsController {
         applyLimit(host.session().getAudioCacheLimit(), () -> { });
     }
 
-    @FXML
-    private void onOpen() {
+    void open() {
         AudioCache cache = host.musicService().audio().cache();
         AudioSettingsDialog.show(host.window(), host.session().getAudioCacheLimit(), cache::usedBytes,
                 this::chooseLimit, this::clear,

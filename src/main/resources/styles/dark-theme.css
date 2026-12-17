@@ -282,30 +282,6 @@
 }
 
 /* Botones de control de ventana */
-.btn-window-control {
-    -fx-background-color: transparent !important;
-    -fx-text-fill: #a0a0a5;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-min-width: 26px;
-    -fx-max-width: 26px;
-    -fx-min-height: 20px;
-    -fx-max-height: 20px;
-    -fx-background-radius: 0px !important;
-    -fx-cursor: hand;
-    -fx-padding: 0;
-}
-
-.btn-window-control:hover {
-    -fx-background-color: #2a2a32 !important;
-    -fx-text-fill: #ffffff;
-}
-
-.btn-window-close:hover {
-    -fx-background-color: #e81123 !important;
-    -fx-text-fill: #ffffff;
-}
-
 /* =========================================================================
    BOTONES Y COMPONENTES ESPECÍFICOS
    ========================================================================= */
@@ -879,3 +855,75 @@
     -fx-font-size: 16px;
     -fx-font-weight: bold;
 }
+
+.plugins-hint {
+    -fx-text-fill: #8a8a94;
+}
+
+.plugins-name {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+
+.plugins-description {
+    -fx-text-fill: #b0b0b8;
+}
+
+.main-menu {
+    -fx-background-color: transparent;
+    -fx-padding: 0 0 0 8px;
+}
+.main-menu .menu {
+    -fx-background-color: transparent;
+    -fx-padding: 3px 9px;
+    -fx-background-radius: 0;
+}
+.main-menu .menu .label {
+    -fx-text-fill: #c8c8d0;
+    -fx-font-size: 12px;
+}
+.main-menu .menu:hover,
+.main-menu .menu:showing {
+    -fx-background-color: #2f2f38;
+}
+.main-menu .menu:hover .label,
+.main-menu .menu:showing .label {
+    -fx-text-fill: #ffffff;
+}
+.plugins-drop {
+    -fx-border-color: #4f4f5c;
+    -fx-border-style: dashed;
+    -fx-border-width: 1px;
+    -fx-padding: 18px 8px;
+    -fx-text-fill: #b0b0b8;
+}
+.plugins-status {
+    -fx-text-fill: #e0e0e0;
+}
+.plugins-scroll,
+.plugins-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.plugins-row {
+    -fx-padding: 8px;
+    -fx-border-color: #2d2d35;
+    -fx-border-width: 1px;
+}
+
+#leftPanel { -fx-min-width: 240px; }
+#rightPanel { -fx-min-width: 420px; }
+#sldMasterVolume { -fx-pref-width: 120px; }
+.layout-medium #leftPanel { -fx-min-width: 190px; }
+.layout-medium #rightPanel { -fx-min-width: 340px; }
+.layout-narrow #leftPanel,
+.layout-narrow #rightPanel { -fx-min-width: 0px; }
+.layout-narrow #leftPanel,
+.layout-narrow #rightPanel { -fx-min-height: 0px; }
+.layout-narrow .link-support { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
+.layout-narrow .window-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
+.now-playing-bar.compact #sldMasterVolume { -fx-pref-width: 64px; }
+
+.mini-player { -fx-background-color: #1e1e24; }
+.mini-player-drag { -fx-background-color: transparent; }
+.mini-player-title { -fx-font-size: 14px; }
+.mini-player-artist { -fx-font-size: 12px; }

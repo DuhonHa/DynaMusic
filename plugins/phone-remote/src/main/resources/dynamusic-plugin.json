@@ -1,0 +1,8 @@
+{
+  "id": "phone-remote",
+  "name": "Phone remote",
+  "version": "1.0.0",
+  "author": "DuhonHa",
+  "api": 2,
+  "description": "Control DynaMusic from a phone on the same Wi-Fi: play, pause, skip, volume and the Session mood. Open the link it shows in the Plugins tab."
+}

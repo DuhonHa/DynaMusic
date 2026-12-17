@@ -3,6 +3,7 @@ package com.duhonha.dynamusic.controller;
 import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.config.SessionConfigManager;
+import com.duhonha.dynamusic.plugin.PluginManager;
 import com.duhonha.dynamusic.model.AuraSlot;
 import com.duhonha.dynamusic.model.NowPlaying;
 import com.duhonha.dynamusic.model.NowPlayingModel;
@@ -23,10 +24,7 @@ import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
 import javafx.application.Platform;
 import javafx.beans.value.ObservableBooleanValue;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -43,14 +41,13 @@ import java.util.Optional;
 public class PlayerController implements SceneHost, UpdateBarController.Host, SceneBarController.Host,
         AmbianceToolbarController.Host, LiveAuraController.Host, MoodPanelController.Host,
         LibraryPanelController.Host, PlaylistPanelController.Host, YouTubeBarController.Host,
-        NowPlayingBarController.Host, AudioSettingsController.Host {
+        NowPlayingBarController.Host, AudioSettingsController.Host, MainMenuController.Host {
 
     private static final String CAFECITO_URL = "https://cafecito.app/duhonha";
     private HostServices hostServices;
 
     // Layout
     @FXML private VBox mainRoot;
-    @FXML private Button btnMaximize;
     @FXML private SplitPane mainSplit;
     @FXML private VBox leftPanel;
     @FXML private ToggleButton btnToggleLibrary;
@@ -58,7 +55,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML private UpdateBarController updateBarController;
     @FXML private SceneBarController sceneBarController;
     @FXML private AmbianceToolbarController ambianceToolbarController;
-    @FXML private AudioSettingsController audioSettingsController;
+    @FXML private MainMenuController mainMenuController;
+    private final AudioSettingsController audioSettingsController = new AudioSettingsController();
     @FXML private ModeSwitchController modeSwitchController;
 
     @FXML private MoodPanelController moodPanelController;
@@ -70,6 +68,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML private TabPane modeTabPane;
     @FXML private Tab moodsTab;
     @FXML private Tab playlistsTab;
+    @FXML private Tab pluginsTab;
+    @FXML private VBox pluginsList;
 
     @FXML private PlaylistPanelController playlistPanelController;
 
@@ -88,10 +88,13 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private boolean applyingSession = false;
 
     private final PauseTransition saveDebounce = new PauseTransition(Duration.millis(400));
+    private Runnable trayCleanup = () -> { };
     private final AppShutdown appShutdown = new AppShutdown(List.of(
             musicService::stopOutputWatch,
             new PlaybackShutdown(musicService::playersForShutdown)::run,
             () -> { if (saveDebounce.getStatus() == Animation.Status.RUNNING) manager.save(sessionConfig); },
+            () -> ambiance.plugins().shutdown(),
+            () -> trayCleanup.run(),
             () -> UpdateManager.get().launchPendingInstaller(), AppShutdown::exit));
 
     private final MoodTrackLoader trackLoader = new MoodTrackLoader(
@@ -115,7 +118,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private final FileOpener fileOpener = new FileOpener(
             this::playNow, folder -> libraryPanelController.showFolder(folder),
             file -> libraryPanelController.reveal(file),
-            this::playFolders);
+            this::playFolders, files -> playlistPanelController.importPlaylists(files));
 
     private void playFolders(List<File> folders) {
         if (!modeShell.isListen()) modeTabPane.getSelectionModel().select(playlistsTab);
@@ -126,16 +129,21 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void initialize() {
         libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, btnToggleLibrary,
                 this::onLibraryDividerMoved);
+        new ResponsiveLayout(mainRoot, libraryVisibility)
+                .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
         youTubeBarController.attach(this);
         updateBarController.attach(this);
         sceneBarController.attach(this);
+        PluginBridge.attach(ambiance.plugins(), this, nowPlayingBarController, mainMenuController, mainRoot);
         ambianceToolbarController.attach(this);
         audioSettingsController.attach(this);
+        mainMenuController.attach(this);
         liveAuraController.attach(this);
         moodPanelController.attach(this);
         libraryPanelController.attach(this, modeShell.modeProperty());
         playlistPanelController.attach(this);
+        PluginsPanel.attach(pluginsList, ambiance.plugins());
         nowPlaying.snapshotProperty().addListener((obs, oldValue, newValue) -> rememberListenTrack(newValue));
         nowPlayingBarController.attach(this);
         modeShell.modeProperty().addListener((obs, oldMode, newMode) -> nowPlayingTracker.sync());
@@ -149,7 +157,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
         if (modeTabPane != null) {
             modeTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-                if (applyingSession || newTab == null || !modeShell.tabsFollowSession()) return;
+                if (applyingSession || newTab == null || !modeShell.tabsFollowSession() || newTab == pluginsTab) return;
                 boolean isPlaylist = newTab == playlistsTab;
                 sessionConfig.setActiveMode(isPlaylist ? "playlist" : "mood");
                 manager.save(sessionConfig);
@@ -294,12 +302,24 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
+    public boolean canSwitchTrack(TrackType type) {
+        return type != null && musicService.isLoaded(type)
+                && musicService.getPlaybackMode() == MusicService.PlaybackMode.MOOD;
+    }
+
+    @Override
     public void switchTrack(TrackType type) {
+        switchTrack(type, true);
+    }
+
+    @Override
+    public void switchTrack(TrackType type, boolean startPlaying) {
         if (type == null || !musicService.isLoaded(type)) return;
         boolean fromOtherSource = musicService.getPlaybackMode() != MusicService.PlaybackMode.MOOD;
         if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) return;
+        boolean play = startPlaying || musicService.isPlaying();
         enterMode(MusicService.PlaybackMode.MOOD);
-        musicService.switchTrack(type);
+        musicService.switchTrack(type, play);
         moodPanelController.setActiveMood(type);
         updateWindowMood(type);
         ambiance.activateSlot(AuraSlot.of(type));
@@ -417,6 +437,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     @Override public String windowMoodId() { return mainRoot.getId(); }
     @Override public Window window() { return mainRoot.getScene().getWindow(); }
+    @Override public void openMusicFolder() { libraryPanelController.openFolder(); }
+    @Override public void openAudioSettings() { audioSettingsController.open(); }
+    @Override public PluginManager plugins() { return ambiance.plugins(); }
 
     @Override public void saveSession() { manager.save(sessionConfig); }
 
@@ -585,6 +608,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
         libraryPanelController.restoreFolder(cfg.getLastFolderPath(), cfg.getLibraryRoot());
         sessionConfig.setLibraryCollapsed(cfg.isLibraryCollapsed());
+        sessionConfig.setMinimizeToTray(cfg.isMinimizeToTray());
         sessionConfig.setLibraryDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.setDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.set(!cfg.isLibraryCollapsed());
@@ -619,30 +643,15 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         });
     }
 
-    // --- Controles de ventana ---
-
-    @FXML
-    public void onMaximizeRestoreWindow(ActionEvent event) {
-        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-        stage.setMaximized(!stage.isMaximized());
-        btnMaximize.setText(stage.isMaximized() ? "❐" : "▢");
-    }
-
-    @FXML
-    private void onCloseWindow(ActionEvent event) {
-        shutdownApp();
+    public void installTray(Stage stage) {
+        mainMenuController.showMinimizeToTray();
+        trayCleanup = TrayControls.install(this, stage, this::shutdownApp, mainMenuController.minimizeToTray());
     }
 
     @Override
     public void shutdownApp() {
         if (sceneEditor != null) sceneEditor.dispose();
         appShutdown.run();
-    }
-
-    @FXML
-    private void onMinimizeWindow(ActionEvent event) {
-        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-        stage.setIconified(true);
     }
 
 }

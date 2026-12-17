@@ -10,7 +10,6 @@ import com.duhonha.dynamusic.component.PlayPauseButton;
 import com.duhonha.dynamusic.component.SeekBar;
 import com.duhonha.dynamusic.model.LoadState;
 import com.duhonha.dynamusic.model.NowPlaying;
-import com.duhonha.dynamusic.model.NowPlayingModel;
 import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.RepeatMode;
 import com.duhonha.dynamusic.service.AppVersion;
@@ -21,6 +20,8 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.layout.HBox;
+import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.util.Objects;
@@ -33,18 +34,9 @@ public final class NowPlayingBarController {
     private static final String FAILED_DETAIL_STYLE = "now-playing-failed";
     private static final String HI_RES_STYLE = "now-playing-quality-hires";
     private static final String BIT_PERFECT_STYLE = "now-playing-output-bitperfect";
+    private static final String COMPACT_STYLE = "compact";
 
-    interface Host extends VolumeController.Host, TrackActionsMenu.Host {
-        NowPlayingModel nowPlaying();
-
-        void togglePlayback();
-
-        void playPrevious();
-
-        void playNext();
-
-        void seekActive(double fraction);
-
+    interface Host extends VolumeController.Host, TrackActionsMenu.Host, MiniPlayer.Host {
         boolean isShuffleOn();
 
         void setShuffle(boolean on);
@@ -70,6 +62,7 @@ public final class NowPlayingBarController {
     @FXML private SeekBar seekBar;
     @FXML private VolumeController volumeController;
     @FXML private Label lblVersion;
+    @FXML private IconButton btnMiniPlayer;
 
     private final CoverArtLoader coverArt = new CoverArtLoader();
     private Image placeholder;
@@ -77,6 +70,8 @@ public final class NowPlayingBarController {
     private TrackActionsMenu trackMenu;
     private NowPlaying shown = NowPlaying.NONE;
     private File shownCoverFile;
+    private MiniPlayer miniPlayer;
+    private boolean compact = false;
 
     @FXML
     public void initialize() {
@@ -90,6 +85,8 @@ public final class NowPlayingBarController {
         btnPrevious.setHint("Previous track");
         btnNext.setIcon(Icons.NEXT);
         btnNext.setHint("Next track");
+        btnMiniPlayer.setIcon(Icons.MINI_PLAYER);
+        btnMiniPlayer.setHint("Mini player");
         showRepeat(RepeatMode.OFF);
     }
 
@@ -98,7 +95,7 @@ public final class NowPlayingBarController {
         trackMenu = new TrackActionsMenu(host);
         trackInfo.setOnContextMenuRequested(this::showTrackMenu);
         seekBar.setOnSeekToFraction(host::seekActive);
-        host.musicService().setActiveProgressListener(seekBar::showPlayback);
+        host.musicService().setActiveProgressListener(this::showPlayback);
         volumeController.attach(host);
         host.nowPlaying().snapshotProperty().addListener((obs, oldValue, newValue) -> render(newValue));
         host.musicService().quality().onLoaded(() -> showQuality(shown.file()));
@@ -115,6 +112,28 @@ public final class NowPlayingBarController {
 
     void restoreVolume(double volume) {
         volumeController.restore(volume);
+    }
+
+    void setCompact(boolean on) {
+        compact = on;
+        trackInfo.getParent().getStyleClass().remove(COMPACT_STYLE);
+        if (on) trackInfo.getParent().getStyleClass().add(COMPACT_STYLE);
+        showQuality(shown.file());
+        showOutput();
+    }
+
+    private void showPlayback(Duration current, Duration total) {
+        seekBar.showPlayback(current, total);
+        if (miniPlayer != null) miniPlayer.showPlayback(current, total);
+    }
+
+    @FXML
+    private void onMiniPlayer() {
+        if (miniPlayer == null) {
+            miniPlayer = new MiniPlayer(host, (Stage) btnMiniPlayer.getScene().getWindow(),
+                    volumeController.level(), volumeController::commit);
+        }
+        miniPlayer.show();
     }
 
     @FXML
@@ -176,14 +195,14 @@ public final class NowPlayingBarController {
 
     private void showQuality(File file) {
         Optional<AudioQuality> quality = file == null ? Optional.empty() : host.musicService().quality().peek(file);
-        showText(lblQuality, quality.map(AudioQuality::label).orElse(""));
+        showText(lblQuality, compact ? "" : quality.map(AudioQuality::label).orElse(""));
         lblQuality.getStyleClass().remove(HI_RES_STYLE);
         if (quality.map(AudioQuality::isHiRes).orElse(false)) lblQuality.getStyleClass().add(HI_RES_STYLE);
     }
 
     private void showOutput() {
         OutputStatus output = host.musicService().activeOutput();
-        showText(lblOutput, output.label());
+        showText(lblOutput, compact ? "" : output.label());
         lblOutput.getStyleClass().remove(BIT_PERFECT_STYLE);
         if (output.bitPerfect()) lblOutput.getStyleClass().add(BIT_PERFECT_STYLE);
     }
@@ -203,7 +222,6 @@ public final class NowPlayingBarController {
     private void showCover(File file) {
         if (Objects.equals(file, shownCoverFile)) return;
         shownCoverFile = file;
-        cover.setImage(placeholder);
         coverArt.load(file, image -> cover.setImage(image.orElse(placeholder)));
     }
 }

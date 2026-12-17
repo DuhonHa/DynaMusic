@@ -62,6 +62,8 @@ public class SessionConfig {
 
     private boolean libraryCollapsed;
 
+    private boolean minimizeToTray;
+
     private double libraryDividerPosition = 0.3;
 
     // Sensibilidad por mood: TrackType.name() -> Double; null en sesiones antiguas (defecto 2.0)
@@ -393,6 +395,9 @@ public class SessionConfig {
 
     public boolean isLibraryCollapsed() { return libraryCollapsed; }
     public void setLibraryCollapsed(boolean collapsed) { this.libraryCollapsed = collapsed; }
+
+    public boolean isMinimizeToTray() { return minimizeToTray; }
+    public void setMinimizeToTray(boolean on) { this.minimizeToTray = on; }
 
     public String getActivePlaylistName() { return activePlaylistName; }
     public void setActivePlaylistName(String name) { this.activePlaylistName = name; }

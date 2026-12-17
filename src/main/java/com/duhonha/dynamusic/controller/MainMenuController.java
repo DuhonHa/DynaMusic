@@ -1,0 +1,86 @@
+package com.duhonha.dynamusic.controller;
+
+import com.duhonha.dynamusic.config.SessionConfig;
+import com.duhonha.dynamusic.plugin.PluginManager;
+import javafx.beans.property.BooleanProperty;
+import javafx.fxml.FXML;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.stage.Window;
+
+public final class MainMenuController {
+
+    interface Host {
+        void openMusicFolder();
+
+        void openAudioSettings();
+
+        PluginManager plugins();
+
+        Window window();
+
+        void shutdownApp();
+
+        SessionConfig session();
+
+        void saveSession();
+    }
+
+    @FXML private Menu pluginsMenu;
+    @FXML private CheckMenuItem minimizeToTray;
+
+    private final SeparatorMenuItem pluginSeparator = new SeparatorMenuItem();
+    private Host host;
+
+    void attach(Host host) {
+        this.host = host;
+    }
+
+    BooleanProperty minimizeToTray() {
+        return minimizeToTray.selectedProperty();
+    }
+
+    void showMinimizeToTray() {
+        minimizeToTray.setSelected(host.session().isMinimizeToTray());
+    }
+
+    void addPluginItem(MenuItem item) {
+        var items = pluginsMenu.getItems();
+        if (!items.contains(pluginSeparator)) items.add(pluginSeparator);
+        items.add(item);
+    }
+
+    void removePluginItem(MenuItem item) {
+        var items = pluginsMenu.getItems();
+        items.remove(item);
+        if (items.indexOf(pluginSeparator) == items.size() - 1) items.remove(pluginSeparator);
+    }
+
+    @FXML
+    private void onOpenFolder() {
+        host.openMusicFolder();
+    }
+
+    @FXML
+    private void onExit() {
+        host.shutdownApp();
+    }
+
+    @FXML
+    private void onManagePlugins() {
+        PluginsWindow.show(host.window(), host.plugins());
+    }
+
+    @FXML
+    private void onMinimizeToTray() {
+        host.session().setMinimizeToTray(minimizeToTray.isSelected());
+        host.saveSession();
+    }
+
+    @FXML
+    private void onAudioSettings() {
+        host.openAudioSettings();
+    }
+}

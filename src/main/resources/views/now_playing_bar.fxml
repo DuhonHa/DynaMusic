@@ -47,8 +47,10 @@
         <SeekBar fx:id="seekBar"/>
     </VBox>
 
-    <fx:include fx:id="volume" source="volume_control.fxml" GridPane.columnIndex="2"
-                GridPane.halignment="RIGHT"/>
+    <HBox spacing="6" alignment="CENTER_RIGHT" GridPane.columnIndex="2" GridPane.halignment="RIGHT">
+        <IconButton fx:id="btnMiniPlayer" onAction="#onMiniPlayer"/>
+        <fx:include fx:id="volume" source="volume_control.fxml"/>
+    </HBox>
     <Label fx:id="lblVersion" styleClass="app-version" mouseTransparent="true" GridPane.columnIndex="2"
            GridPane.halignment="RIGHT" GridPane.valignment="BOTTOM"/>
 </GridPane>
