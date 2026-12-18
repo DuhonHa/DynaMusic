@@ -223,6 +223,22 @@
 .dialog-pane > .button-bar > .container {
     -fx-background-color: transparent;
 }
+.dialog-pane.main-container > .header-panel {
+    -fx-background-color: #1e1e24;
+}
+.dialog-pane.main-container > .header-panel > .label,
+.dialog-pane.main-container > .content.label {
+    -fx-text-fill: #e0e0e0;
+}
+.dialog-heading {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.dialog-body {
+    -fx-text-fill: #c8c8d0;
+    -fx-font-size: 13px;
+}
 .whats-new-scroll,
 .whats-new-scroll > .viewport {
     -fx-background-color: transparent;
@@ -902,6 +918,47 @@
 }
 .plugins-scroll,
 .plugins-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.main-container .scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.main-container .scroll-bar .track {
+    -fx-background-color: #2d2d35;
+    -fx-background-radius: 3px;
+}
+.main-container .scroll-bar .thumb {
+    -fx-background-color: #4d4d55;
+    -fx-background-radius: 3px;
+    -fx-background-insets: 0;
+}
+.main-container .scroll-bar .thumb:hover {
+    -fx-background-color: #6a6a74;
+}
+.main-container .scroll-bar .thumb:pressed {
+    -fx-background-color: -mood-accent;
+}
+.main-container .scroll-bar:vertical {
+    -fx-pref-width: 10px;
+    -fx-padding: 0 0 0 4px;
+}
+.main-container .scroll-bar:horizontal {
+    -fx-pref-height: 10px;
+    -fx-padding: 4px 0 0 0;
+}
+.main-container .scroll-bar .increment-button,
+.main-container .scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
+}
+.main-container .scroll-bar .increment-arrow,
+.main-container .scroll-bar .decrement-arrow {
+    -fx-shape: null;
+    -fx-padding: 0;
+}
+.main-container .corner {
     -fx-background-color: transparent;
 }
 .plugins-row {

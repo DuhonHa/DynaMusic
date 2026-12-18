@@ -25,6 +25,7 @@ Personal, non-commercial project.
 - **Reactive aura** that follows the kick, the snare and the melody without covering the center of the screen.
 - **Ambiance window** to show on another monitor.
 - **Play now and playlists** to play any track outside the moods.
+- **Import and export** playlists (`.m3u8`) and scenes (`.dynascene.json`), simple enough to have an AI write scenes for you. See [the guide](docs/import-export.md).
 - **YouTube**: search and download audio from the app.
 - **Plugins**: install add-ons such as a boss health bar, a phone remote or scene effects, or write your own.
 
@@ -45,6 +46,7 @@ Optional: **Node.js** or **Deno** improve YouTube downloads.
 | Play on demand | Right-click → **Play now**, or **Enter** |
 | YouTube | Paste a URL and **Add** or **Play**; **Browse** to search |
 | Scenes | **+** to create, **Save as** to duplicate, **Edit scene** for auras and background |
+| Import and export | Drop `.m3u8` playlists or `.dynascene.json` scenes on the window, or use **Import** and **Export** in the playlists panel, the scene bar and the **File** menu. [Guide](docs/import-export.md) |
 | Remove the background | **Edit scene** → **Background** → **Remove** |
 | Tweak the aura live | **Live aura** strip |
 | Ambiance window | **Show/Hide ambiance**; the arrow picks the monitor |

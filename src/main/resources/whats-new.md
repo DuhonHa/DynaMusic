@@ -1,3 +1,9 @@
+## 2.4.1
+- Scenes can be imported and exported as .dynascene.json files: drop them on the window, or use Import in the scene bar or the File menu. The format is simple enough to ask an AI to write scenes for you, with your own songs. The guide is in docs/import-export.md.
+- Playlists: Export now opens the usual Save dialog with the playlist name filled in, and the new Import button opens the files to bring in. Both are also in the File menu and remember the last folder. Dropping a playlist on the window or dragging Export to a folder still work.
+- The playlist bar is tidier: create and import sit together, rename, export and delete sit together and turn off when no saved playlist is open, and the track counter moved under the list. Deleting a playlist and importing now use the app's dark dialogs.
+- Scroll bars across the app follow the dark style, and the Plugins tab scrolls when it has more plugins than fit. Dialogs follow the dark style too, with buttons that say what they do.
+
 ## 2.4.0
 - Drop .m3u or .m3u8 playlists on the window to import them. DynaMusic finds the songs even if they were moved to another folder or another PC, and shows how many it found before saving.
 - The new Export button in the playlists panel saves a playlist as .m3u8: drag it to a folder, or click it and paste.

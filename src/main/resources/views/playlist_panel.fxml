@@ -5,20 +5,34 @@
 <VBox xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.duhonha.dynamusic.controller.PlaylistPanelController"
       spacing="10" VBox.vgrow="ALWAYS">
-    <HBox spacing="8" alignment="CENTER_LEFT">
+    <HBox spacing="6" alignment="CENTER_LEFT">
         <ComboBox fx:id="cmbPlaylist" HBox.hgrow="ALWAYS" minWidth="60" prefWidth="160" maxWidth="Infinity"
                   promptText="Select playlist"/>
-        <Label fx:id="lblTrackCounter" text="— / —" minWidth="-Infinity" alignment="CENTER" styleClass="playlist-counter"/>
-        <Button fx:id="btnNewPlaylist" text="+" minWidth="-Infinity" onAction="#onNewPlaylist" styleClass="btn-secondary">
+        <Region minWidth="4" prefWidth="4"/>
+        <Button fx:id="btnNewPlaylist" text="+ New" minWidth="-Infinity" onAction="#onNewPlaylist" styleClass="btn-secondary">
             <tooltip>
                 <Tooltip text="Create a new playlist"/>
             </tooltip>
         </Button>
-        <Button fx:id="btnRenamePlaylist" text="Rename" minWidth="-Infinity" onAction="#onRenamePlaylist" styleClass="btn-secondary"/>
-        <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary"/>
+        <Button fx:id="btnImportPlaylist" text="Import" minWidth="-Infinity" onAction="#onImportPlaylists" styleClass="btn-secondary">
+            <tooltip>
+                <Tooltip text="Import .m3u8 or .m3u playlists. You can also drop them on the window"/>
+            </tooltip>
+        </Button>
+        <Region minWidth="10" prefWidth="10"/>
+        <Button fx:id="btnRenamePlaylist" text="Rename" minWidth="-Infinity" onAction="#onRenamePlaylist" styleClass="btn-secondary">
+            <tooltip>
+                <Tooltip text="Rename this playlist"/>
+            </tooltip>
+        </Button>
         <Button fx:id="btnExportPlaylist" text="Export" minWidth="-Infinity" onAction="#onExportPlaylist" styleClass="btn-secondary">
             <tooltip>
-                <Tooltip text="Drag to a folder to save as .m3u8, or click to copy it and paste it in a folder"/>
+                <Tooltip text="Save this playlist as an .m3u8 file. You can also drag this button to a folder"/>
+            </tooltip>
+        </Button>
+        <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary">
+            <tooltip>
+                <Tooltip text="Delete this playlist. The music files are not touched"/>
             </tooltip>
         </Button>
     </HBox>
@@ -27,21 +41,23 @@
         <ListView fx:id="lstPlaylistTracks" prefHeight="150"/>
     </StackPane>
 
-    <HBox spacing="8">
-        <Button fx:id="btnAddToPlaylist" text="Add selected" onAction="#onAddToPlaylist" styleClass="btn-secondary">
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Button fx:id="btnAddToPlaylist" text="Add selected" minWidth="-Infinity" onAction="#onAddToPlaylist" styleClass="btn-secondary">
             <tooltip>
                 <Tooltip text="Add the file or folder selected in the library"/>
             </tooltip>
         </Button>
-        <Button fx:id="btnSaveQueue" text="Save as playlist" onAction="#onSaveQueue" styleClass="btn-secondary" visible="false" managed="false">
+        <Button fx:id="btnSaveQueue" text="Save as playlist" minWidth="-Infinity" onAction="#onSaveQueue" styleClass="btn-secondary" visible="false" managed="false">
             <tooltip>
                 <Tooltip text="Keep this temporary queue as a playlist"/>
             </tooltip>
         </Button>
-        <Button fx:id="btnRemoveTrack" text="Remove" onAction="#onRemoveTrack" styleClass="btn-secondary">
+        <Button fx:id="btnRemoveTrack" text="Remove" minWidth="-Infinity" onAction="#onRemoveTrack" styleClass="btn-secondary">
             <tooltip>
                 <Tooltip text="Remove the selected track from the playlist"/>
             </tooltip>
         </Button>
+        <Region HBox.hgrow="ALWAYS" minWidth="8"/>
+        <Label fx:id="lblTrackCounter" text="No tracks" minWidth="0" textOverrun="ELLIPSIS" styleClass="playlist-counter"/>
     </HBox>
 </VBox>

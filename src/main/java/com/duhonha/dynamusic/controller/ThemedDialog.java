@@ -5,12 +5,16 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
 final class ThemedDialog {
 
     private static final String STYLESHEET = "/styles/dark-theme.css";
+    private static final String OK_LABEL = "OK";
+    private static final double CONTENT_WIDTH = 420;
 
     private ThemedDialog() {}
 
@@ -25,6 +29,48 @@ final class ThemedDialog {
         style(alert, confirm, cancel);
         copyIcons(owner, alert);
         return alert.showAndWait().filter(b -> b == confirm).isPresent();
+    }
+
+    static boolean ask(Window owner, String title, String heading, String body,
+                       String confirmLabel, String cancelLabel) {
+        ButtonType confirm = new ButtonType(confirmLabel, ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(cancelLabel, ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert alert = message(owner, title, heading, body, confirm, cancel);
+        Button cancelButton = (Button) alert.getDialogPane().lookupButton(cancel);
+        cancelButton.getStyleClass().add("btn-secondary");
+        cancelButton.setCancelButton(true);
+        return alert.showAndWait().filter(b -> b == confirm).isPresent();
+    }
+
+    static void inform(Window owner, String title, String heading, String body) {
+        message(owner, title, heading, body, new ButtonType(OK_LABEL, ButtonBar.ButtonData.OK_DONE)).showAndWait();
+    }
+
+    private static Alert message(Window owner, String title, String heading, String body,
+                                 ButtonType primary, ButtonType... others) {
+        ButtonType[] types = new ButtonType[others.length + 1];
+        types[0] = primary;
+        System.arraycopy(others, 0, types, 1, others.length);
+        Alert alert = new Alert(Alert.AlertType.NONE, "", types);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setGraphic(null);
+        alert.setResizable(true);
+        Label headingLabel = new Label(heading);
+        headingLabel.setWrapText(true);
+        headingLabel.getStyleClass().add("dialog-heading");
+        VBox content = new VBox(10, headingLabel);
+        if (body != null && !body.isBlank()) {
+            Label bodyLabel = new Label(body);
+            bodyLabel.setWrapText(true);
+            bodyLabel.getStyleClass().add("dialog-body");
+            content.getChildren().add(bodyLabel);
+        }
+        content.setPrefWidth(CONTENT_WIDTH);
+        alert.getDialogPane().setContent(content);
+        theme(alert, owner, primary);
+        ((Button) alert.getDialogPane().lookupButton(primary)).setDefaultButton(true);
+        return alert;
     }
 
     static void theme(Dialog<?> dialog, Window owner, ButtonType closeType) {

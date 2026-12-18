@@ -4,6 +4,10 @@ import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.model.Scene;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
+import javafx.stage.Window;
+
+import java.io.File;
+import java.util.List;
 import javafx.util.StringConverter;
 
 public final class SceneBarController {
@@ -16,12 +20,15 @@ public final class SceneBarController {
         void applyActiveScene();
 
         void openSceneEditor();
+
+        Window window();
     }
 
 
     @FXML private ComboBox<Scene> cmbScene;
 
     private Host host;
+    private SceneTransfer transfer;
     private boolean refreshing = false;
 
     @FXML
@@ -34,6 +41,7 @@ public final class SceneBarController {
 
     void attach(Host host) {
         this.host = host;
+        this.transfer = new SceneTransfer(host, this::switchScene);
         cmbScene.setOnAction(e -> {
             if (refreshing) return;
             Scene chosen = cmbScene.getValue();
@@ -63,17 +71,34 @@ public final class SceneBarController {
 
     @FXML
     private void onNewScene() {
-        NamePrompt.ask("New scene", "Name:", "New scene").ifPresent(name ->
+        NamePrompt.ask(host.window(), "New scene", "Name:", "New scene").ifPresent(name ->
             switchScene(host.session().addScene(name)));
     }
 
     @FXML
     private void onSaveSceneAs() {
         Scene active = host.session().getActiveScene();
-        NamePrompt.ask("Save as new scene", "Name:", active.getName() + " copy").ifPresent(name -> {
+        NamePrompt.ask(host.window(), "Save as new scene", "Name:", active.getName() + " copy").ifPresent(name -> {
             Scene copy = host.session().duplicateScene(active.getId(), name);
             if (copy != null) switchScene(copy);
         });
+    }
+
+    @FXML
+    private void onImportScenes() {
+        importFromDialog();
+    }
+
+    void importFromDialog() {
+        transfer.importFromDialog();
+    }
+
+    void importScenes(List<File> files) {
+        transfer.importFiles(files);
+    }
+
+    void exportActiveScene() {
+        transfer.exportActive();
     }
 
     @FXML

@@ -40,6 +40,12 @@ final class PlaylistExport {
         return (safe.isEmpty() ? FALLBACK_NAME : safe) + "." + M3uPlaylist.EXPORT_EXTENSION;
     }
 
+    static File withExtension(File file) {
+        return M3uPlaylist.hasPlaylistExtension(file)
+                ? file
+                : new File(file.getPath() + "." + M3uPlaylist.EXPORT_EXTENSION);
+    }
+
     private static Path exportFolder() {
         return Path.of(System.getProperty("java.io.tmpdir"), FOLDER_NAME).toAbsolutePath().normalize();
     }

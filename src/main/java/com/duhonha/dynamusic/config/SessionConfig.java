@@ -48,6 +48,8 @@ public class SessionConfig {
 
     // Last folder opened with "Open Folder" — null if never used
     private String lastFolderPath;
+    private String lastPlaylistFolderPath;
+    private String lastSceneFolderPath;
 
     private String libraryRoot;
 
@@ -213,6 +215,13 @@ public class SessionConfig {
         return s;
     }
 
+    public Scene addScene(Scene scene) {
+        if (scenes == null) scenes = new ArrayList<>();
+        scene.ensureAuras();
+        scenes.add(scene);
+        return scene;
+    }
+
     public Scene duplicateScene(String id, String newName) {
         Scene src = findScene(id);
         if (src == null) return null;
@@ -355,6 +364,10 @@ public class SessionConfig {
 
     public String getLastFolderPath() { return lastFolderPath; }
     public void setLastFolderPath(String path) { this.lastFolderPath = path; }
+    public String getLastPlaylistFolderPath() { return lastPlaylistFolderPath; }
+    public void setLastPlaylistFolderPath(String path) { this.lastPlaylistFolderPath = path; }
+    public String getLastSceneFolderPath() { return lastSceneFolderPath; }
+    public void setLastSceneFolderPath(String path) { this.lastSceneFolderPath = path; }
 
     public String getLibraryRoot() { return libraryRoot; }
     public void setLibraryRoot(String path) { this.libraryRoot = path; }
