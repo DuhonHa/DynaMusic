@@ -16,6 +16,10 @@ final class CacheUsageText {
         return "Using " + size(usedBytes) + " of " + limit;
     }
 
+    static String clearLabel(long usedBytes) {
+        return "Clear cache (" + size(usedBytes) + ")";
+    }
+
     static String size(long bytes) {
         if (bytes >= GIGABYTE) return oneDecimal(bytes / (double) GIGABYTE) + " GB";
         if (bytes >= MEGABYTE) return Math.round(bytes / (double) MEGABYTE) + " MB";

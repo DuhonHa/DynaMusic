@@ -104,6 +104,7 @@ public class AmbianceStage {
     private final AuraRenderer auraRenderer = new AuraRenderer(this::applyBackgroundPulse);
     private final Map<AuraSlot, AuraConfig> auras = new EnumMap<>(AuraSlot.class);
     private AuraSlot activeSlot = AuraSlot.NORMAL;
+    private DropHint dropHint;
     private final ColorAdjust pulseAdjust = new ColorAdjust();
 
     private boolean    userBackgroundActive = false;
@@ -233,17 +234,23 @@ public class AmbianceStage {
         if (cursorHider != null) cursorHider.stop();
         cursorHider = new CursorAutoHide(scene);
 
+        dropHint = new DropHint(root);
         scene.setOnDragOver(event -> {
+            boolean accepted = false;
             if (event.getDragboard().hasFiles()) {
                 List<File> files = event.getDragboard().getFiles();
                 if (!files.isEmpty() && isAcceptedBgExt(ext(files.get(0).getName()))) {
                     event.acceptTransferModes(TransferMode.COPY);
+                    accepted = true;
                 }
             }
+            if (accepted) dropHint.show(activeSlot); else dropHint.hide();
             event.consume();
         });
+        scene.setOnDragExited(event -> dropHint.hide());
 
         scene.setOnDragDropped(event -> {
+            dropHint.hide();
             boolean success = false;
             if (event.getDragboard().hasFiles()) {
                 List<File> files = event.getDragboard().getFiles();
