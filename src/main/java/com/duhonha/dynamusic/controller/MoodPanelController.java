@@ -28,6 +28,7 @@ import javafx.util.Duration;
 
 import java.io.File;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 public final class MoodPanelController {
@@ -174,17 +175,19 @@ public final class MoodPanelController {
         button.setMinWidth(0);
 
         button.setOnDragOver(e -> {
-            if (audioFileIn(e.getDragboard()) != null) e.acceptTransferModes(TransferMode.COPY);
+            if (acceptsDrop(e.getDragboard())) e.acceptTransferModes(TransferMode.COPY);
             e.consume();
         });
         button.setOnDragEntered(e -> {
-            if (audioFileIn(e.getDragboard()) != null) button.pseudoClassStateChanged(DROP_TARGET, true);
+            if (acceptsDrop(e.getDragboard())) button.pseudoClassStateChanged(DROP_TARGET, true);
         });
         button.setOnDragExited(e -> button.pseudoClassStateChanged(DROP_TARGET, false));
         button.setOnDragDropped(e -> {
-            File f = audioFileIn(e.getDragboard());
-            if (f != null) host.assignTrack(type, f);
-            e.setDropCompleted(f != null);
+            File audio = audioFileIn(e.getDragboard());
+            File image = audio == null ? MoodDropKind.firstBackground(e.getDragboard().getFiles()) : null;
+            if (audio != null) host.assignTrack(type, audio);
+            else if (image != null) backgroundMenu.assign(AuraSlot.of(type), image);
+            e.setDropCompleted(audio != null || image != null);
             e.consume();
         });
 
@@ -192,6 +195,10 @@ public final class MoodPanelController {
 
         moodButtons.put(type, button);
         moodCards.put(type, card);
+    }
+
+    private boolean acceptsDrop(Dragboard db) {
+        return MoodDropKind.of(db == null ? List.of() : db.getFiles()) != MoodDropKind.NONE;
     }
 
     private File audioFileIn(Dragboard db) {

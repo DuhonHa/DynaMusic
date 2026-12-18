@@ -57,13 +57,14 @@ public final class LibraryPanelController {
 
         void startPreview(File file);
 
-        void focusYoutubeUrl();
+        boolean pasteYoutubeLink();
     }
 
 
     @FXML private TextField txtSearch;
     @FXML private TreeView<File> treeFiles;
     @FXML private VBox emptyState;
+    @FXML private Label lblEmptyHint;
     @FXML private Label loadingLabel;
     @FXML private ToggleGroup viewGroup;
     @FXML private ToggleButton btnFolders;
@@ -220,7 +221,9 @@ public final class LibraryPanelController {
 
     @FXML
     private void onPasteYoutubeLink() {
-        host.focusYoutubeUrl();
+        if (host.pasteYoutubeLink()) return;
+        lblEmptyHint.setVisible(true);
+        lblEmptyHint.setManaged(true);
     }
 
     void showFolder(File folder) {

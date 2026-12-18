@@ -31,6 +31,8 @@
                 <Button text="Open folder" onAction="#onOpenFolder" styleClass="btn-secondary"/>
                 <Label text="Drop audio files here" styleClass="empty-state-hint"/>
                 <Button text="Paste a YouTube link" onAction="#onPasteYoutubeLink" styleClass="btn-secondary"/>
+                <Label fx:id="lblEmptyHint" text="Copy a YouTube link first" styleClass="empty-state-hint"
+                       visible="false" managed="false"/>
             </VBox>
         </StackPane>
         <fx:include fx:id="browsePanel" source="browse_panel.fxml"/>

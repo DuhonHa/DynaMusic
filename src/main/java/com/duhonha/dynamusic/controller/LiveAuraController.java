@@ -7,10 +7,12 @@ import com.duhonha.dynamusic.model.AuraPreset;
 import com.duhonha.dynamusic.model.AuraSlot;
 import com.duhonha.dynamusic.model.Scene;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -28,6 +30,9 @@ public final class LiveAuraController {
 
 
     @FXML private Label lblLiveAura;
+    @FXML private Button btnBackToMood;
+    @FXML private ToggleButton btnCustomize;
+    @FXML private VBox customizeBox;
     @FXML private HBox livePresetBox;
     @FXML private FilledSlider sldLiveIntensity;
     @FXML private FilledSlider sldLiveReactivity;
@@ -36,11 +41,14 @@ public final class LiveAuraController {
 
     private final Map<AuraPreset, ToggleButton> presetButtons = new EnumMap<>(AuraPreset.class);
     private final ToggleGroup presetGroup = new ToggleGroup();
+    private final AuraBaselines baselines = new AuraBaselines();
     private Host host;
     private boolean updating = false;
 
     void attach(Host host) {
         this.host = host;
+        customizeBox.visibleProperty().bind(btnCustomize.selectedProperty());
+        customizeBox.managedProperty().bind(customizeBox.visibleProperty());
         for (AuraPreset preset : AuraPreset.values()) {
             ToggleButton button = new ToggleButton(DisplayNames.capitalize(preset.name()));
             button.getStyleClass().addAll("btn-secondary", "btn-preset");
@@ -64,10 +72,14 @@ public final class LiveAuraController {
 
     void refresh() {
         AuraSlot slot = host.liveSlot();
-        AuraConfig aura = host.session().getActiveScene().getAura(slot);
+        Scene scene = host.session().getActiveScene();
+        AuraConfig aura = scene.getAura(slot);
+        AuraState state = AuraState.of(baselines.of(scene, slot), aura);
         updating = true;
         try {
-            lblLiveAura.setText("LIVE AURA · " + (slot == AuraSlot.ON_DEMAND ? "ON DEMAND" : slot.name()));
+            lblLiveAura.setText(title(slot, state, aura.getPreset()));
+            btnBackToMood.setVisible(state == AuraState.OVERRIDE);
+            btnBackToMood.setManaged(state == AuraState.OVERRIDE);
             ToggleButton button = presetButtons.get(aura.getPreset());
             if (button != null) button.setSelected(true);
             sldLiveIntensity.setValue(aura.getIntensity());
@@ -75,6 +87,20 @@ public final class LiveAuraController {
         } finally {
             updating = false;
         }
+    }
+
+    @FXML
+    private void onBackToMood() {
+        AuraSlot slot = host.liveSlot();
+        Scene scene = host.session().getActiveScene();
+        scene.setAura(slot, baselines.of(scene, slot).copy());
+        host.liveAuraEdited(slot);
+    }
+
+    private static String title(AuraSlot slot, AuraState state, AuraPreset preset) {
+        String lead = state == AuraState.OVERRIDE ? "Override"
+                : slot == AuraSlot.ON_DEMAND ? "Following on-demand aura" : "Following mood";
+        return lead + " · " + DisplayNames.capitalize(preset.name());
     }
 
     private void pickPreset(AuraPreset preset) {

@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.component.IconButton;
 import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.config.SessionConfigManager;
@@ -28,7 +29,6 @@ import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -50,7 +50,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML private VBox mainRoot;
     @FXML private SplitPane mainSplit;
     @FXML private VBox leftPanel;
-    @FXML private ToggleButton btnToggleLibrary;
+    @FXML private VBox libraryRail;
+    @FXML private IconButton btnCollapseLibrary;
+    @FXML private IconButton btnExpandLibrary;
 
     @FXML private UpdateBarController updateBarController;
     @FXML private SceneBarController sceneBarController;
@@ -66,7 +68,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     // T-10: TabPane de modos
     @FXML private TabPane modeTabPane;
-    @FXML private Tab moodsTab;
     @FXML private Tab playlistsTab;
     @FXML private Tab pluginsTab;
     @FXML private VBox pluginsList;
@@ -84,6 +85,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private final ModeShell modeShell = new ModeShell(musicService, ambiance, sessionConfig, () -> manager.save(sessionConfig));
     private SceneEditorController sceneEditor;
     private LibraryVisibility libraryVisibility;
+    private LibraryModes libraryModes;
 
     private boolean applyingSession = false;
 
@@ -129,8 +131,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     @FXML
     public void initialize() {
-        libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, btnToggleLibrary,
+        libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, libraryRail, btnCollapseLibrary, btnExpandLibrary,
                 this::onLibraryDividerMoved);
+        libraryModes = new LibraryModes(libraryVisibility, modeShell.modeProperty().get(), this::rememberListenLibrary);
         new ResponsiveLayout(mainRoot, libraryVisibility)
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
@@ -149,6 +152,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         nowPlaying.snapshotProperty().addListener((obs, oldValue, newValue) -> rememberListenTrack(newValue));
         nowPlayingBarController.attach(this);
         modeShell.modeProperty().addListener((obs, oldMode, newMode) -> nowPlayingTracker.sync());
+        modeShell.modeProperty().addListener((obs, oldMode, newMode) -> libraryModes.enter(newMode));
         nowPlayingTracker.sync();
         liveAuraController.refresh();
         modeShell.install(mainRoot, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
@@ -167,7 +171,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             });
         }
 
-        WindowFileDrop.install(mainRoot, fileOpener::open);
+        WindowFileDrop.install(mainRoot, fileOpener::open, youTubeBarController::offerLink);
 
         Platform.runLater(() -> {
             updateWindowMood(moodPanelController.activeMood());
@@ -360,6 +364,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
+    public TrackType sessionMood() { return modeShell.isListen() ? null : moodPanelController.activeMood(); }
+
+    @Override
     public void playNow(File file, String title) {
         if (file == null || !file.isFile()) return;
         String label = DisplayNames.trackLabel(file, title);
@@ -374,8 +381,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
-    public void focusYoutubeUrl() {
-        youTubeBarController.focusUrl();
+    public boolean pasteYoutubeLink() {
+        return youTubeBarController.pasteFromClipboard();
     }
 
     @Override
@@ -400,8 +407,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     @FXML
     private void onToggleLibrary() {
-        libraryVisibility.set(btnToggleLibrary.isSelected());
-        sessionConfig.setLibraryCollapsed(!libraryVisibility.isVisible());
+        libraryModes.toggle();
+    }
+
+    private void rememberListenLibrary(boolean collapsed) {
+        sessionConfig.setLibraryCollapsed(collapsed);
         manager.save(sessionConfig);
     }
 
@@ -472,6 +482,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         sceneBarController.refresh();
         applyActiveScene();
         return true;
+    }
+
+    @Override
+    public void duplicateActiveScene(String name) {
+        sceneBarController.duplicateActive(name);
     }
 
     @Override
@@ -626,7 +641,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         sessionConfig.setMinimizeToTray(cfg.isMinimizeToTray());
         sessionConfig.setLibraryDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.setDividerPosition(cfg.getLibraryDividerPosition());
-        libraryVisibility.set(!cfg.isLibraryCollapsed());
+        libraryModes.restoreListen(cfg.isLibraryCollapsed());
 
         restoreRepeatModes(cfg);
         playlistManager.setPlaylists(cfg.getPlaylists());

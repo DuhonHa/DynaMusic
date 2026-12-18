@@ -1036,3 +1036,65 @@
 .menu-button.ambiance-menu > .label { -fx-padding: 0px; }
 .layout-narrow .ambiance-thumb { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-pref-width: 0px; -fx-padding: 0px; -fx-border-width: 0px; }
 .layout-narrow .ambiance-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
+
+/* ==================================================================   Scene editor: slot list, drop zone, footer
+   ========================================================================= */
+.btn-danger {
+    -fx-background-color: #5a1f24;
+    -fx-text-fill: #ffb4b4;
+    -fx-background-radius: 6;
+}
+.btn-danger:hover {
+    -fx-background-color: #7a2a31;
+}
+.btn-danger:disabled {
+    -fx-opacity: 0.4;
+}
+.slot-list {
+    -fx-padding: 0;
+}
+.slot-row {
+    -fx-padding: 8 10 8 0;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+}
+.slot-row:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+}
+.slot-row-selected, .slot-row-selected:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.1);
+}
+.slot-bar {
+    -fx-min-width: 4;
+    -fx-pref-width: 4;
+    -fx-max-width: 4;
+    -fx-background-radius: 2;
+}
+.slot-name {
+    -fx-text-fill: #f0f0f0;
+    -fx-font-weight: bold;
+}
+.slot-summary {
+    -fx-text-fill: #9a9aa2;
+    -fx-font-size: 11px;
+}
+.track-drop-zone {
+    -fx-padding: 16;
+}
+.track-drop-zone .drop-zone-title {
+    -fx-font-size: 15px;
+}
+.preset-chip:selected {
+    -fx-border-color: -mood-accent;
+    -fx-border-radius: 6;
+}
+.customize-content {
+    -fx-padding: 8;
+}
+.editor-footer {
+    -fx-padding: 0 4;
+}
+=======
+.library-rail { -fx-background-color: #121214; -fx-border-color: transparent #24242b transparent transparent; -fx-border-width: 0 1px 0 0; }
+.library-rail > .btn-icon { -fx-padding: 6px 4px; }

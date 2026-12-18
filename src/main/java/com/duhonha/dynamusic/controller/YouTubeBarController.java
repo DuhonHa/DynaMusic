@@ -1,6 +1,9 @@
 package com.duhonha.dynamusic.controller;
 
 import com.duhonha.dynamusic.ambiance.YoutubePicker;
+import com.duhonha.dynamusic.component.IconButton;
+import com.duhonha.dynamusic.component.Icons;
+import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.model.PlaylistItem;
 import com.duhonha.dynamusic.service.YouTubeDownloader;
 import com.duhonha.dynamusic.service.YtDlpManager;
@@ -10,7 +13,9 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 import java.io.File;
@@ -28,15 +33,19 @@ public final class YouTubeBarController {
         void refreshPlaylistView();
 
         void playNow(File file, String title);
-    }
 
+        Optional<String> promptNewPlaylistName();
+
+        void assignTrack(TrackType type, File file);
+
+        TrackType sessionMood();
+    }
 
     private static final String INVALID_URL_MESSAGE = "Not a valid YouTube URL.";
 
     @FXML private TextField txtYoutubeUrl;
-    @FXML private Button btnAddYoutube;
     @FXML private Button btnPlayYoutube;
-    @FXML private Button btnBrowseYoutube;
+    @FXML private IconButton btnBrowseYoutube;
     @FXML private Label lblYoutubeError;
 
     private final YouTubeDownloader youTubeDownloader = new YouTubeDownloader();
@@ -45,49 +54,83 @@ public final class YouTubeBarController {
 
     void attach(Host host) {
         this.host = host;
+        txtYoutubeUrl.setOnAction(e -> onPlayYoutubeUrl());
+        btnBrowseYoutube.setIcon(Icons.SEARCH);
+        btnBrowseYoutube.setHint("Search YouTube");
         statusClear.setOnFinished(e -> hideMessage());
         YtDlpManager manager = YtDlpManager.get();
         manager.setStatusListener(msg -> Platform.runLater(() -> showStatus(msg)));
         manager.ensureReadyAsync();
     }
 
-    void focusUrl() {
-        txtYoutubeUrl.requestFocus();
+    boolean pasteFromClipboard() {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        return clipboard.hasString() && offerLink(clipboard.getString());
     }
 
-    @FXML
-    private void onAddYoutubeUrl() {
+    boolean offerLink(String text) {
+        String url = text == null ? "" : text.trim();
+        if (YouTubeDownloader.extractVideoId(url).isEmpty()) return false;
+        Platform.runLater(() -> choose(url));
+        return true;
+    }
+
+    private void choose(String url) {
         hideMessage();
+        TrackType mood = host.sessionMood();
+        YoutubeChoice.ask(window(), mood).ifPresent(action -> {
+            switch (action) {
+                case PLAY -> playNow(url);
+                case ADD -> addToPlaylist(url);
+                case MOOD -> useForMood(url, mood);
+            }
+        });
+    }
 
-        String playlistName = host.selectedPlaylistName();
-        if (playlistName == null || playlistName.isBlank()) {
-            showError("Select a playlist first.");
-            return;
-        }
+    private void addToPlaylist(String url) {
+        String selected = host.selectedPlaylistName();
+        Optional<String> playlistName = selected == null || selected.isBlank()
+                ? host.promptNewPlaylistName() : Optional.of(selected);
+        playlistName.ifPresent(name -> addToPlaylist(name, url));
+    }
 
-        String url = txtYoutubeUrl.getText().trim();
+    private void addToPlaylist(String playlistName, String url) {
         Optional<String> videoId = YouTubeDownloader.extractVideoId(url);
         if (videoId.isEmpty()) {
             showError(INVALID_URL_MESSAGE);
             return;
         }
-
-        btnAddYoutube.setDisable(true);
         host.showPendingPlaylistEntry("⬇ Downloading... (" + videoId.get() + ")");
         txtYoutubeUrl.clear();
 
         youTubeDownloader.downloadAsync(url, videoId.get(),
-                result -> Platform.runLater(() -> {
-                    btnAddYoutube.setDisable(false);
-                    host.addPlaylistItem(playlistName, new PlaylistItem(result.getPath(), url, result.getTitle()));
-                }),
+                result -> Platform.runLater(() ->
+                        host.addPlaylistItem(playlistName, new PlaylistItem(result.getPath(), url, result.getTitle()))),
                 err -> Platform.runLater(() -> {
-                    btnAddYoutube.setDisable(false);
                     host.refreshPlaylistView();
-                    ThemedDialog.inform(btnAddYoutube.getScene() == null ? null : btnAddYoutube.getScene().getWindow(),
-                            "Download failed", "Couldn't download the video.", String.valueOf(err));
+                    ThemedDialog.inform(window(), "Download failed", "Couldn't download the video.", String.valueOf(err));
                 })
         );
+    }
+
+    private void useForMood(String url, TrackType mood) {
+        Optional<String> videoId = YouTubeDownloader.extractVideoId(url);
+        if (videoId.isEmpty() || mood == null) {
+            showError(INVALID_URL_MESSAGE);
+            return;
+        }
+        showStatus("Downloading track...");
+        youTubeDownloader.downloadAsync(url, videoId.get(),
+                result -> Platform.runLater(() -> {
+                    statusClear.playFromStart();
+                    host.assignTrack(mood, new File(result.getPath()));
+                }),
+                err -> Platform.runLater(() -> showError("Download failed: " + err))
+        );
+    }
+
+    private Window window() {
+        return txtYoutubeUrl.getScene() == null ? null : txtYoutubeUrl.getScene().getWindow();
     }
 
     @FXML

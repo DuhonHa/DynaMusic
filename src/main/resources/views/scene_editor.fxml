@@ -14,27 +14,31 @@
         </padding>
 
         <HBox spacing="8" alignment="CENTER_LEFT">
-            <Label text="Scene name" styleClass="lbl-session-title"/>
+            <Label text="Name" styleClass="lbl-session-title"/>
             <TextField fx:id="txtSceneName" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-            <Button fx:id="btnDeleteScene" text="Delete scene" onAction="#onDeleteScene"
-                    styleClass="btn-secondary"/>
+            <Button text="Duplicate" onAction="#onDuplicateScene" styleClass="btn-secondary"/>
+            <Button text="Export" onAction="#onExportScene" styleClass="btn-secondary"/>
+            <Region minWidth="24"/>
+            <Button fx:id="btnDeleteScene" text="Delete" onAction="#onDeleteScene"
+                    styleClass="btn-danger"/>
         </HBox>
 
-        <TabPane fx:id="tabPane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
-            <Tab fx:id="tabBackground" text="Background">
+        <HBox spacing="12" VBox.vgrow="ALWAYS">
+            <VBox fx:id="listHolder" minWidth="190" prefWidth="210" maxWidth="230"/>
+            <ScrollPane fx:id="detailScroll" fitToWidth="true" hbarPolicy="NEVER"
+                        styleClass="editor-scroll" HBox.hgrow="ALWAYS">
                 <content>
-                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="editor-scroll">
-                        <content>
-                            <VBox>
-                                <padding>
-                                    <Insets top="14" right="14" bottom="14" left="14"/>
-                                </padding>
-                                <fx:include fx:id="backgroundEditor" source="background_editor.fxml"/>
-                            </VBox>
-                        </content>
-                    </ScrollPane>
+                    <VBox fx:id="sceneBackgroundPane" spacing="8">
+                        <padding>
+                            <Insets top="14" right="14" bottom="14" left="14"/>
+                        </padding>
+                        <Label text="SCENE BACKGROUND" styleClass="lbl-session-title"/>
+                        <fx:include fx:id="backgroundEditor" source="background_editor.fxml"/>
+                    </VBox>
                 </content>
-            </Tab>
-        </TabPane>
+            </ScrollPane>
+        </HBox>
+
+        <HBox fx:id="footerHolder" alignment="CENTER_LEFT" minHeight="24"/>
     </VBox>
 </VBox>

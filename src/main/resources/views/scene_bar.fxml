@@ -7,13 +7,11 @@
       spacing="8" alignment="CENTER_LEFT" styleClass="session-only">
     <Label text="Scene" minWidth="-Infinity" styleClass="lbl-session-title"/>
     <ComboBox fx:id="cmbScene" minWidth="100" prefWidth="180"/>
-    <Button fx:id="btnEditScene" text="Edit scene" minWidth="-Infinity" onAction="#onEditScene" styleClass="btn-secondary"/>
-    <Button text="Save as..." minWidth="-Infinity" onAction="#onSaveSceneAs" styleClass="btn-secondary"/>
-    <Button text="Import" minWidth="-Infinity" onAction="#onImportScenes" styleClass="btn-secondary"/>
-    <MenuButton fx:id="btnSceneMenu" text="+" minWidth="-Infinity" styleClass="btn-menu">
+    <Button fx:id="btnEditScene" text="Edit" minWidth="-Infinity" onAction="#onEditScene" styleClass="btn-secondary"/>
+    <SplitMenuButton fx:id="btnSceneMenu" text="+ New" minWidth="-Infinity" onAction="#onNewScene" styleClass="btn-menu">
         <items>
-            <MenuItem text="New scene" onAction="#onNewScene"/>
-            <MenuItem text="Save as new scene..." onAction="#onSaveSceneAs"/>
+            <MenuItem text="Duplicate scene…" onAction="#onSaveSceneAs"/>
+            <MenuItem text="Import scenes…" onAction="#onImportScenes"/>
         </items>
-    </MenuButton>
+    </SplitMenuButton>
 </HBox>
