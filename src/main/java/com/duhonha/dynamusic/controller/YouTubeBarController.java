@@ -7,7 +7,6 @@ import com.duhonha.dynamusic.service.YtDlpManager;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -85,7 +84,8 @@ public final class YouTubeBarController {
                 err -> Platform.runLater(() -> {
                     btnAddYoutube.setDisable(false);
                     host.refreshPlaylistView();
-                    new Alert(Alert.AlertType.ERROR, "Download failed: " + err).showAndWait();
+                    ThemedDialog.inform(btnAddYoutube.getScene() == null ? null : btnAddYoutube.getScene().getWindow(),
+                            "Download failed", "Couldn't download the video.", String.valueOf(err));
                 })
         );
     }

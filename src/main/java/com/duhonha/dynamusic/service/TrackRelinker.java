@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class TrackRelinker {
@@ -23,9 +24,15 @@ public final class TrackRelinker {
     private static final String FILE_SCHEME = "file:";
 
     private final List<Path> roots;
+    private final Function<File, List<File>> collector;
     private Map<String, List<Path>> byName;
 
     public TrackRelinker(List<Path> roots) {
+        this(roots, AudioFileCollector::collect);
+    }
+
+    public TrackRelinker(List<Path> roots, Function<File, List<File>> collector) {
+        this.collector = collector;
         this.roots = outermost(roots);
     }
 
@@ -126,7 +133,7 @@ public final class TrackRelinker {
         Map<String, List<Path>> built = new HashMap<>();
         for (Path root : roots) {
             if (!Files.isDirectory(root)) continue;
-            for (File file : AudioFileCollector.collect(root.toFile())) {
+            for (File file : collector.apply(root.toFile())) {
                 Path path = file.toPath();
                 built.computeIfAbsent(key(path.getFileName().toString()), k -> new ArrayList<>()).add(path);
             }

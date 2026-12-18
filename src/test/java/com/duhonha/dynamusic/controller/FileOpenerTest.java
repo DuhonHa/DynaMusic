@@ -22,7 +22,8 @@ class FileOpenerTest {
             folder -> events.add("folder " + folder.getName()),
             file -> events.add("reveal " + file.getName()),
             folders -> events.add("queue " + folders.size()),
-            playlists -> events.add("import " + playlists.size()));
+            playlists -> events.add("import " + playlists.size()),
+            scenes -> events.add("scenes " + scenes.size()));
 
     @Test
     void aFileIsRevealedThenPlayedWithoutATitle() throws IOException {
@@ -60,6 +61,15 @@ class FileOpenerTest {
         opener.open(List.of(first, second));
 
         assertEquals(List.of("import 2"), events);
+    }
+
+    @Test
+    void sceneFilesAreImportedWithoutPlayingAnything() throws IOException {
+        File scene = Files.writeString(dir.resolve("boss.dynascene.json"), "{}").toFile();
+
+        opener.open(List.of(scene));
+
+        assertEquals(List.of("scenes 1"), events);
     }
 
     @Test

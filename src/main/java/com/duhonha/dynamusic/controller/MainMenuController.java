@@ -15,6 +15,14 @@ public final class MainMenuController {
     interface Host {
         void openMusicFolder();
 
+        void importPlaylists();
+
+        void exportPlaylist();
+
+        void importScenes();
+
+        void exportScene();
+
         void openAudioSettings();
 
         PluginManager plugins();
@@ -61,6 +69,26 @@ public final class MainMenuController {
     @FXML
     private void onOpenFolder() {
         host.openMusicFolder();
+    }
+
+    @FXML
+    private void onImportPlaylists() {
+        host.importPlaylists();
+    }
+
+    @FXML
+    private void onExportPlaylist() {
+        host.exportPlaylist();
+    }
+
+    @FXML
+    private void onImportScenes() {
+        host.importScenes();
+    }
+
+    @FXML
+    private void onExportScene() {
+        host.exportScene();
     }
 
     @FXML

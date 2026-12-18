@@ -598,4 +598,11 @@ public class PlaylistManager {
         if (currentTrackRemoved) return "— / " + size();
         return (currentDisplayIndex() + 1) + " / " + size();
     }
+
+    public String counterLabel() {
+        int size = size();
+        if (size == 0) return "No tracks";
+        if (currentTrackRemoved) return size == 1 ? "1 track" : size + " tracks";
+        return "Track " + (currentDisplayIndex() + 1) + " of " + size;
+    }
 }
