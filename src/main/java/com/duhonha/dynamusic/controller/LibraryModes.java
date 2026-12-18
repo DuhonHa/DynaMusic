@@ -1,6 +1,7 @@
 package com.duhonha.dynamusic.controller;
 
 import com.duhonha.dynamusic.model.AppMode;
+import javafx.beans.property.ReadOnlyObjectProperty;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -18,6 +19,11 @@ final class LibraryModes {
     private final Consumer<Boolean> persistListen;
     private final Map<AppMode, Boolean> collapsed = new EnumMap<>(AppMode.class);
     private AppMode mode;
+
+    LibraryModes(Panel panel, ReadOnlyObjectProperty<AppMode> mode, Consumer<Boolean> persistListen) {
+        this(panel, mode.get(), persistListen);
+        mode.addListener((obs, oldMode, newMode) -> enter(newMode));
+    }
 
     LibraryModes(Panel panel, AppMode initial, Consumer<Boolean> persistListen) {
         this.panel = panel;
@@ -38,6 +44,10 @@ final class LibraryModes {
         collapsed.put(mode, !panel.isVisible());
         mode = next;
         apply();
+    }
+
+    void show() {
+        if (!panel.isVisible()) toggle();
     }
 
     void toggle() {

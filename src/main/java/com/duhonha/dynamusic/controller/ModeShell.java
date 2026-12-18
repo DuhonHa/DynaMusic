@@ -7,6 +7,7 @@ import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.TabPane;
 
@@ -27,8 +28,8 @@ final class ModeShell implements ModeSwitchController.Host {
         this.transition = new ModeTransition(new PlayersAndAmbiance(musicService, ambiance));
     }
 
-    void install(Parent root, TabPane tabPane, ModeSwitchController switchController, Runnable refreshAccent) {
-        this.visibility = new ModeVisibility(root);
+    void install(Parent root, Node library, TabPane tabPane, ModeSwitchController switchController, Runnable refreshAccent) {
+        this.visibility = new ModeVisibility(root, library);
         this.tabs = ModeTabs.of(tabPane);
         this.refreshAccent = refreshAccent;
         switchController.attach(this);

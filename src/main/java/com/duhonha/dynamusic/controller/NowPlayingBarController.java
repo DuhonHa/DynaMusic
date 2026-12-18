@@ -30,6 +30,7 @@ import javafx.util.Duration;
 import java.io.File;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 public final class NowPlayingBarController {
 
@@ -50,9 +51,6 @@ public final class NowPlayingBarController {
         RepeatMode repeatMode(NowPlayingSource source);
 
         RepeatMode cycleRepeat(NowPlayingSource source);
-
-        default void playbackProgress(Duration current, Duration total) {
-        }
 
         default void revealPlayingTrack() {
         }
@@ -82,6 +80,7 @@ public final class NowPlayingBarController {
     private Host host;
     private TrackActionsMenu trackMenu;
     private NowPlaying shown = NowPlaying.NONE;
+    private BiConsumer<Duration, Duration> progress = (current, total) -> { };
     private File shownCoverFile;
     private MiniPlayer miniPlayer;
     private boolean compact = false;
@@ -109,8 +108,9 @@ public final class NowPlayingBarController {
         showRepeat(RepeatMode.OFF);
     }
 
-    void attach(Host host) {
+    void attach(Host host, BiConsumer<Duration, Duration> progress) {
         this.host = host;
+        this.progress = progress;
         trackMenu = new TrackActionsMenu(host);
         trackInfo.setOnContextMenuRequested(this::showTrackMenu);
         seekBar.setOnSeekToFraction(host::seekActive);
@@ -133,6 +133,10 @@ public final class NowPlayingBarController {
         volumeController.restore(volume);
     }
 
+    void refresh() {
+        render(host.nowPlaying().get());
+    }
+
     void setCompact(boolean on) {
         compact = on;
         trackInfo.getParent().getStyleClass().remove(COMPACT_STYLE);
@@ -144,7 +148,7 @@ public final class NowPlayingBarController {
     private void showPlayback(Duration current, Duration total) {
         seekBar.showPlayback(current, total);
         if (miniPlayer != null) miniPlayer.showPlayback(current, total);
-        host.playbackProgress(current, total);
+        progress.accept(current, total);
     }
 
     @FXML

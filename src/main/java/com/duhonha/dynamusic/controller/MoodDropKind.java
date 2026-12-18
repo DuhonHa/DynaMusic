@@ -25,7 +25,7 @@ enum MoodDropKind {
         return null;
     }
 
-    private static boolean isAudio(File f) {
+    static boolean isAudio(File f) {
         return f.isFile() && AudioFileCollector.isAudioFile(f);
     }
 

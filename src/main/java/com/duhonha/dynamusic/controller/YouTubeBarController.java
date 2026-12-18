@@ -20,6 +20,7 @@ import javafx.util.Duration;
 
 import java.io.File;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public final class YouTubeBarController {
 
@@ -37,8 +38,6 @@ public final class YouTubeBarController {
         Optional<String> promptNewPlaylistName();
 
         void assignTrack(TrackType type, File file);
-
-        TrackType sessionMood();
     }
 
     private static final String INVALID_URL_MESSAGE = "Not a valid YouTube URL.";
@@ -51,9 +50,11 @@ public final class YouTubeBarController {
     private final YouTubeDownloader youTubeDownloader = new YouTubeDownloader();
     private final PauseTransition statusClear = new PauseTransition(Duration.seconds(5));
     private Host host;
+    private Supplier<TrackType> sessionMood = () -> null;
 
-    void attach(Host host) {
+    void attach(Host host, Supplier<TrackType> sessionMood) {
         this.host = host;
+        this.sessionMood = sessionMood;
         txtYoutubeUrl.setOnAction(e -> onPlayYoutubeUrl());
         btnBrowseYoutube.setIcon(Icons.SEARCH);
         btnBrowseYoutube.setHint("Search YouTube");
@@ -77,7 +78,7 @@ public final class YouTubeBarController {
 
     private void choose(String url) {
         hideMessage();
-        TrackType mood = host.sessionMood();
+        TrackType mood = sessionMood.get();
         YoutubeChoice.ask(window(), mood).ifPresent(action -> {
             switch (action) {
                 case PLAY -> playNow(url);

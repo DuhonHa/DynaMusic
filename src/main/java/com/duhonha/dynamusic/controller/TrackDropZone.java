@@ -57,14 +57,14 @@ final class TrackDropZone extends VBox {
     }
 
     boolean accept(List<File> files) {
-        Optional<File> audio = files.stream().filter(AudioFormat::isSupported).findFirst();
+        Optional<File> audio = files.stream().filter(MoodDropKind::isAudio).findFirst();
         audio.ifPresent(file -> host.assignTrack(type, file));
         return audio.isPresent();
     }
 
     private void onDragOver(DragEvent event) {
         if (event.getDragboard().hasFiles()
-                && event.getDragboard().getFiles().stream().anyMatch(AudioFormat::isSupported)) {
+                && event.getDragboard().getFiles().stream().anyMatch(MoodDropKind::isAudio)) {
             event.acceptTransferModes(TransferMode.COPY);
         }
         event.consume();

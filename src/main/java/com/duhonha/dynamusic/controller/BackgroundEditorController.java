@@ -196,6 +196,7 @@ public class BackgroundEditorController {
     }
 
     void dispose() {
+        if (pendingBgPath == null && bgPreviewPlayer == null) return;
         onCancelBackground();
     }
 

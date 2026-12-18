@@ -24,11 +24,13 @@ import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TreeItem;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -133,11 +135,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void initialize() {
         libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, libraryRail, btnCollapseLibrary, btnExpandLibrary,
                 this::onLibraryDividerMoved);
-        libraryModes = new LibraryModes(libraryVisibility, modeShell.modeProperty().get(), this::rememberListenLibrary);
+        libraryModes = new LibraryModes(libraryVisibility, modeShell.modeProperty(), new ListenLibraryMemory(sessionConfig, this::saveSession)::remember);
         new ResponsiveLayout(mainRoot, libraryVisibility)
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
-        youTubeBarController.attach(this);
+        youTubeBarController.attach(this, () -> modeShell.isListen() ? null : moodPanelController.activeMood());
         updateBarController.attach(this, modeShell.modeProperty());
         sceneBarController.attach(this);
         PluginBridge.attach(ambiance.plugins(), this, nowPlayingBarController, mainMenuController, mainRoot);
@@ -146,16 +148,15 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         mainMenuController.attach(this);
         liveAuraController.attach(this);
         moodPanelController.attach(this);
-        libraryPanelController.attach(this, modeShell.modeProperty());
+        libraryPanelController.attach(this, modeShell.modeProperty(), libraryModes::show, modeShell::showSession);
         playlistPanelController.attach(this);
         PluginsPanel.attach(pluginsList, ambiance.plugins());
         nowPlaying.snapshotProperty().addListener((obs, oldValue, newValue) -> rememberListenTrack(newValue));
-        nowPlayingBarController.attach(this);
+        nowPlayingBarController.attach(this, moodPanelController::showProgress);
         modeShell.modeProperty().addListener((obs, oldMode, newMode) -> nowPlayingTracker.sync());
-        modeShell.modeProperty().addListener((obs, oldMode, newMode) -> libraryModes.enter(newMode));
         nowPlayingTracker.sync();
         liveAuraController.refresh();
-        modeShell.install(mainRoot, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
+        modeShell.install(mainRoot, leftPanel, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
 
         saveDebounce.setOnFinished(e -> manager.save(sessionConfig));
 
@@ -252,11 +253,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
-    public void playbackProgress(Duration current, Duration total) {
-        if (musicService.getPlaybackMode() == MusicService.PlaybackMode.MOOD) moodPanelController.showProgress(current, total);
-    }
-
-    @Override
     public void togglePlayback() {
         toggleLastUsedPlayer();
     }
@@ -328,8 +324,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         if (type == null || !musicService.isLoaded(type)) return;
         boolean fromOtherSource = musicService.getPlaybackMode() != MusicService.PlaybackMode.MOOD;
         if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) {
-            if (!musicService.isPlaying()) musicService.fadeInAndPlay();
-            moodPanelController.refreshButtonStates();
+            transport.resumeMood(startPlaying);
             return;
         }
         boolean play = startPlaying || musicService.isPlaying();
@@ -362,9 +357,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         ambiance.activateSlot(liveSlot());
         liveAuraController.refresh();
     }
-
-    @Override
-    public TrackType sessionMood() { return modeShell.isListen() ? null : moodPanelController.activeMood(); }
 
     @Override
     public void playNow(File file, String title) {
@@ -408,11 +400,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML
     private void onToggleLibrary() {
         libraryModes.toggle();
-    }
-
-    private void rememberListenLibrary(boolean collapsed) {
-        sessionConfig.setLibraryCollapsed(collapsed);
-        manager.save(sessionConfig);
     }
 
     @Override
@@ -459,8 +446,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override public String windowMoodId() { return mainRoot.getId(); }
     @Override public Window window() { return mainRoot.getScene().getWindow(); }
     @Override public void openMusicFolder() { libraryPanelController.openFolder(); }
-    @Override public void showLibrary() { if (!libraryVisibility.isVisible()) onToggleLibrary(); }
-    @Override public void showSession() { modeShell.showSession(); }
+    @Override public void duplicateActiveScene(String name) { sceneBarController.duplicateActive(name); }
+    @Override public void revealPlayingTrack() { playlistPanelController.revealPlaying(); }
+    @Override public ReadOnlyObjectProperty<TreeItem<File>> librarySelection() { return libraryPanelController.selection(); }
     @Override public void importPlaylists() { playlistPanelController.importFromDialog(); }
     @Override public void exportPlaylist() { playlistPanelController.exportToDialog(); }
     @Override public void importScenes() { sceneBarController.importFromDialog(); }
@@ -475,6 +463,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override
     public void onSceneRenamed() {
         sceneBarController.refresh();
+        nowPlayingBarController.refresh();
     }
 
     @Override
@@ -484,11 +473,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         sceneBarController.refresh();
         applyActiveScene();
         return true;
-    }
-
-    @Override
-    public void duplicateActiveScene(String name) {
-        sceneBarController.duplicateActive(name);
     }
 
     @Override
@@ -592,11 +576,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override
     public Optional<File> selectedLibraryItem() {
         return libraryPanelController.selectedItem();
-    }
-
-    @Override
-    public void revealPlayingTrack() {
-        playlistPanelController.revealPlaying();
     }
 
     @Override

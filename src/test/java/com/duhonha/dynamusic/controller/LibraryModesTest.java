@@ -57,6 +57,16 @@ class LibraryModesTest {
     }
 
     @Test
+    void showOpensACollapsedPanelOnceAndKeepsAnOpenOne() {
+        FakePanel panel = new FakePanel();
+        LibraryModes modes = new LibraryModes(panel, AppMode.SESSION, collapsed -> { });
+        modes.show();
+        assertTrue(panel.isVisible());
+        modes.show();
+        assertTrue(panel.isVisible());
+    }
+
+    @Test
     void onlyListenStateIsPersisted() {
         FakePanel panel = new FakePanel();
         List<Boolean> saved = new ArrayList<>();

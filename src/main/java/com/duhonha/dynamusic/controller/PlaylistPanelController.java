@@ -15,11 +15,13 @@ import com.duhonha.dynamusic.service.PlaylistManager;
 import com.duhonha.dynamusic.tags.TrackLengthStore;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TreeItem;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
@@ -27,7 +29,6 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Window;
@@ -61,6 +62,8 @@ public final class PlaylistPanelController {
         NowPlayingModel nowPlaying();
 
         Optional<File> selectedLibraryItem();
+
+        ReadOnlyObjectProperty<TreeItem<File>> librarySelection();
 
         void playPlaylistTrack(File file);
 
@@ -188,11 +191,7 @@ public final class PlaylistPanelController {
     }
 
     private void watchLibrarySelection() {
-        lstPlaylistTracks.sceneProperty().addListener((obs, oldScene, scene) -> {
-            if (scene == null) return;
-            scene.addEventFilter(MouseEvent.MOUSE_RELEASED, e -> Platform.runLater(this::refreshAddButton));
-            scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> Platform.runLater(this::refreshAddButton));
-        });
+        host.librarySelection().addListener((obs, oldItem, newItem) -> refreshAddButton());
     }
 
     private List<PlaylistRow> activeRows() {

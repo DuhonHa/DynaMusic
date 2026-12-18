@@ -7,7 +7,6 @@ import com.duhonha.dynamusic.model.NowPlaying;
 import com.duhonha.dynamusic.model.NowPlayingModel;
 import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.Scene;
-import com.duhonha.dynamusic.service.AudioFileCollector;
 import com.duhonha.dynamusic.service.MusicService;
 import com.duhonha.dynamusic.service.TrackNames;
 import javafx.css.PseudoClass;
@@ -133,6 +132,7 @@ public final class MoodPanelController {
     }
 
     void showProgress(Duration current, Duration total) {
+        if (host.musicService().getPlaybackMode() != MusicService.PlaybackMode.MOOD) return;
         if (total == null || total.lessThanOrEqualTo(Duration.ZERO)) return;
         moodCards.get(activeMood).progress.setProgress(Math.min(1, current.toMillis() / total.toMillis()));
     }
@@ -204,7 +204,7 @@ public final class MoodPanelController {
     private File audioFileIn(Dragboard db) {
         if (db == null || !db.hasFiles()) return null;
         for (File f : db.getFiles()) {
-            if (f.isFile() && AudioFileCollector.isAudioFile(f)) return f;
+            if (MoodDropKind.isAudio(f)) return f;
         }
         return null;
     }

@@ -85,6 +85,21 @@ class ModeVisibilityTest {
     }
 
     @Test
+    void detachedLibraryColumnIsCollectedEvenWhenNotInTheTree() {
+        Pane library = new Pane();
+        Pane youtube = new Pane();
+        youtube.getStyleClass().add(ModeMembership.SESSION_ONLY.styleClass());
+        Pane folders = new Pane();
+        folders.getStyleClass().add(ModeMembership.LISTEN_ONLY.styleClass());
+        library.getChildren().addAll(youtube, folders);
+
+        new ModeVisibility(root, library).apply(AppMode.LISTEN);
+
+        assertFalse(youtube.isVisible());
+        assertTrue(folders.isVisible());
+    }
+
+    @Test
     void aNodeReachedTwiceIsCollectedOnce() {
         Pane twice = marked(ModeMembership.LISTEN_ONLY);
 

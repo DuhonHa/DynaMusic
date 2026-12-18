@@ -26,6 +26,11 @@ final class ModeVisibility {
         this(root, ModeVisibility::childrenOf);
     }
 
+    ModeVisibility(Parent root, Node detached) {
+        this(root, ModeVisibility::childrenOf);
+        collect(detached);
+    }
+
     ModeVisibility(Node root, Function<Node, List<? extends Node>> children) {
         this.children = children;
         collect(root);

@@ -634,20 +634,6 @@
     -fx-font-size: 11px;
 }
 
-.link-support {
-    -fx-text-fill: #c8a24a;
-    -fx-border-color: transparent;
-    -fx-padding: 0 8 0 8;
-}
-
-.link-support:hover {
-    -fx-text-fill: #ffd27a;
-}
-
-.link-support:visited {
-    -fx-text-fill: #c8a24a;
-}
-
 .list-cell:drop-above {
     -fx-border-color: -mood-accent transparent transparent transparent;
     -fx-border-width: 2px 0 0 0;
@@ -976,7 +962,6 @@
 .layout-narrow #rightPanel { -fx-min-width: 0px; }
 .layout-narrow #leftPanel,
 .layout-narrow #rightPanel { -fx-min-height: 0px; }
-.layout-narrow .link-support { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
 .layout-narrow .window-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
 .now-playing-bar.compact #sldMasterVolume { -fx-pref-width: 64px; }
 

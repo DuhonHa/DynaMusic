@@ -7,6 +7,8 @@ import com.duhonha.dynamusic.model.BackgroundConfig;
 import com.duhonha.dynamusic.model.Scene;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -74,9 +76,9 @@ class SceneUndoTest {
         SceneUndo undo = new SceneUndo();
         SlotSnapshot snap = SlotSnapshot.of(scene(), AuraSlot.NORMAL);
         assertFalse(undo.available());
-        undo.record(snap, 0);
+        undo.record(List.of(snap), 0);
         assertTrue(undo.available());
-        assertSame(snap, undo.take().orElseThrow());
+        assertEquals(List.of(snap), undo.take().orElseThrow());
         assertFalse(undo.available());
     }
 
@@ -87,9 +89,9 @@ class SceneUndoTest {
         SlotSnapshot first = SlotSnapshot.of(scene, AuraSlot.NORMAL);
         scene.getAura(AuraSlot.NORMAL).setIntensity(0.9);
         SlotSnapshot second = SlotSnapshot.of(scene, AuraSlot.NORMAL);
-        undo.record(first, 0);
-        undo.record(second, 100);
-        assertSame(first, undo.take().orElseThrow());
+        undo.record(List.of(first), 0);
+        undo.record(List.of(second), 100);
+        assertEquals(List.of(first), undo.take().orElseThrow());
     }
 
     @Test
@@ -98,12 +100,35 @@ class SceneUndoTest {
         Scene scene = scene();
         SlotSnapshot normal = SlotSnapshot.of(scene, AuraSlot.NORMAL);
         SlotSnapshot raged = SlotSnapshot.of(scene, AuraSlot.RAGED);
-        undo.record(normal, 0);
-        undo.record(raged, 100);
-        assertSame(raged, undo.take().orElseThrow());
-        undo.record(normal, 0);
-        undo.record(raged, SceneUndo.COALESCE_MS + 1);
-        assertSame(raged, undo.take().orElseThrow());
+        undo.record(List.of(normal), 0);
+        undo.record(List.of(raged), 100);
+        assertEquals(List.of(raged), undo.take().orElseThrow());
+        undo.record(List.of(normal), 0);
+        undo.record(List.of(raged), SceneUndo.COALESCE_MS + 1);
+        assertEquals(List.of(raged), undo.take().orElseThrow());
+    }
+
+    @Test
+    void oneStepHoldsEveryChangedEntry() {
+        SceneUndo undo = new SceneUndo();
+        Scene scene = scene();
+        SlotSnapshot normal = SlotSnapshot.of(scene, AuraSlot.NORMAL);
+        SlotSnapshot raged = SlotSnapshot.of(scene, AuraSlot.RAGED);
+        undo.record(List.of(normal, raged), 0);
+        assertEquals(List.of(normal, raged), undo.take().orElseThrow());
+        assertFalse(undo.available());
+    }
+
+    @Test
+    void burstOnSameSetKeepsEarliestStates() {
+        SceneUndo undo = new SceneUndo();
+        Scene scene = scene();
+        SlotSnapshot normal = SlotSnapshot.of(scene, AuraSlot.NORMAL);
+        SlotSnapshot raged = SlotSnapshot.of(scene, AuraSlot.RAGED);
+        scene.getAura(AuraSlot.NORMAL).setIntensity(0.9);
+        undo.record(List.of(normal, raged), 0);
+        undo.record(List.of(SlotSnapshot.of(scene, AuraSlot.NORMAL), raged), 100);
+        assertSame(normal, undo.take().orElseThrow().get(0));
     }
 
     @Test

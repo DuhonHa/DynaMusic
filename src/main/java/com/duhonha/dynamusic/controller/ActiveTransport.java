@@ -36,6 +36,10 @@ final class ActiveTransport {
         }
     }
 
+    void resumeMood(boolean startPlaying) {
+        if (startPlaying && !musicService.isPlaying()) musicService.fadeInAndPlay();
+    }
+
     private boolean shouldTakeOverWithMood() {
         TrackType mood = musicService.getCurrentTrack();
         return moodAllowed.getAsBoolean()

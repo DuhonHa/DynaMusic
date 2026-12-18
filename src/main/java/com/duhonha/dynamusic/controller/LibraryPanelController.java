@@ -70,10 +70,6 @@ public final class LibraryPanelController {
         boolean pasteYoutubeLink();
 
         MusicService musicService();
-
-        void showLibrary();
-
-        void showSession();
     }
 
 
@@ -93,6 +89,8 @@ public final class LibraryPanelController {
     @FXML private BrowsePanelController browsePanelController;
 
     private Host host;
+    private Runnable showLibrary = () -> { };
+    private Runnable showSession = () -> { };
     private TrackTagStore tags;
     private final Tooltip chipTip = new Tooltip();
     private Scene findScene;
@@ -107,8 +105,10 @@ public final class LibraryPanelController {
     private final PauseTransition searchDebounce = new PauseTransition(SEARCH_DEBOUNCE);
     private final TypeAheadMatcher typeAhead = new TypeAheadMatcher(System::currentTimeMillis, TYPE_AHEAD_TIMEOUT_MILLIS);
 
-    void attach(Host host, ReadOnlyObjectProperty<AppMode> mode) {
+    void attach(Host host, ReadOnlyObjectProperty<AppMode> mode, Runnable showLibrary, Runnable showSession) {
         this.host = host;
+        this.showLibrary = showLibrary;
+        this.showSession = showSession;
         tags = host.musicService().tags();
         tags.onLoaded(this::onTagsLoaded);
         btnFolderChip.setTooltip(chipTip);
@@ -152,7 +152,7 @@ public final class LibraryPanelController {
 
     private void onFindShortcut(KeyEvent e) {
         if (!FIND.match(e)) return;
-        host.showLibrary();
+        showLibrary.run();
         if (shownView.get().browses()) btnFolders.setSelected(true);
         Platform.runLater(() -> {
             txtSearch.requestFocus();
@@ -257,6 +257,10 @@ public final class LibraryPanelController {
         return names;
     }
 
+    ReadOnlyObjectProperty<TreeItem<File>> selection() {
+        return treeFiles.getSelectionModel().selectedItemProperty();
+    }
+
     Optional<File> selectedItem() {
         TreeItem<File> selected = treeFiles.getSelectionModel().getSelectedItem();
         return selected == null ? Optional.empty() : Optional.ofNullable(selected.getValue());
@@ -294,7 +298,7 @@ public final class LibraryPanelController {
 
     @FXML
     private void onTrySession() {
-        host.showSession();
+        showSession.run();
     }
 
     @FXML

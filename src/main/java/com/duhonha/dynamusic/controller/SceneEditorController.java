@@ -184,14 +184,16 @@ public class SceneEditorController {
         if (restoring || host == null || footer == null) return;
         Scene scene = host.session().getActiveScene();
         boolean changed = false;
+        List<SlotSnapshot> previous = new ArrayList<>();
         for (EditorEntry entry : EditorEntry.values()) {
             SlotSnapshot now = SlotSnapshot.of(scene, entry.slot());
             SlotSnapshot before = baselines.get(entry);
             if (before != null && before.sameAs(now)) continue;
-            if (before != null) undo.record(before, System.currentTimeMillis());
+            if (before != null) previous.add(before);
             baselines.put(entry, now);
             changed = true;
         }
+        undo.record(previous, System.currentTimeMillis());
         if (!changed) return;
         slotList.refreshSummaries();
         footer.flash();
@@ -201,25 +203,29 @@ public class SceneEditorController {
         undo.take().ifPresent(this::restore);
     }
 
-    private void restore(SlotSnapshot snapshot) {
+    private void restore(List<SlotSnapshot> snapshots) {
         Scene scene = host.session().getActiveScene();
         restoring = true;
         try {
-            boolean track = snapshot.trackDiffers(scene);
-            boolean aura = snapshot.auraDiffers(scene);
-            snapshot.applyModelTo(scene);
-            if (aura) host.onAuraEdited(snapshot.slot());
-            host.saveSession();
-            host.applyBackground();
-            if (track) restoreTrack(snapshot);
+            for (SlotSnapshot snapshot : snapshots) restoreOne(scene, snapshot);
         } finally {
             restoring = false;
         }
-        baselines.put(entryOf(snapshot.slot()), snapshot);
         contents.values().forEach(c -> c.refresh(scene));
         contents.values().forEach(c -> c.refreshBackground(scene));
         backgroundEditorController.refreshLabel();
         slotList.refreshSummaries();
+    }
+
+    private void restoreOne(Scene scene, SlotSnapshot snapshot) {
+        boolean track = snapshot.trackDiffers(scene);
+        boolean aura = snapshot.auraDiffers(scene);
+        snapshot.applyModelTo(scene);
+        if (aura) host.onAuraEdited(snapshot.slot());
+        host.saveSession();
+        host.applyBackground();
+        if (track) restoreTrack(snapshot);
+        baselines.put(entryOf(snapshot.slot()), snapshot);
     }
 
     private void restoreTrack(SlotSnapshot snapshot) {
