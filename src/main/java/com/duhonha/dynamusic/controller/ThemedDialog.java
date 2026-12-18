@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.controller;
 
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -71,6 +72,17 @@ final class ThemedDialog {
         theme(alert, owner, primary);
         ((Button) alert.getDialogPane().lookupButton(primary)).setDefaultButton(true);
         return alert;
+    }
+
+    static void inform(Window owner, String title, Node content, String closeLabel) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(title);
+        dialog.setHeaderText(null);
+        dialog.getDialogPane().setContent(content);
+        ButtonType close = new ButtonType(closeLabel, ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().add(close);
+        theme(dialog, owner, close);
+        dialog.showAndWait();
     }
 
     static void theme(Dialog<?> dialog, Window owner, ButtonType closeType) {

@@ -20,6 +20,7 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
@@ -44,9 +45,13 @@ public final class NowPlayingBarController {
         RepeatMode repeatMode(NowPlayingSource source);
 
         RepeatMode cycleRepeat(NowPlayingSource source);
+
+        default void playbackProgress(Duration current, Duration total) {
+        }
     }
 
     @FXML private HBox trackInfo;
+    @FXML private Region moodStrip;
     @FXML private CoverView cover;
     @FXML private Label lblTitle;
     @FXML private ProgressIndicator loadingIndicator;
@@ -125,6 +130,7 @@ public final class NowPlayingBarController {
     private void showPlayback(Duration current, Duration total) {
         seekBar.showPlayback(current, total);
         if (miniPlayer != null) miniPlayer.showPlayback(current, total);
+        host.playbackProgress(current, total);
     }
 
     @FXML
@@ -168,8 +174,10 @@ public final class NowPlayingBarController {
     }
 
     private void render(NowPlaying current) {
-        lblTitle.setText(current.title());
-        showText(lblDetail, current.detail());
+        Optional<MoodNowPlaying> mood = MoodNowPlaying.of(current, host.session().getActiveScene().getName());
+        lblTitle.setText(mood.map(MoodNowPlaying::title).orElse(current.title()));
+        showText(lblDetail, mood.map(MoodNowPlaying::detail).orElse(current.detail()));
+        showMoodStrip(mood.map(MoodNowPlaying::styleClass).orElse(""));
         showText(lblSource, current.badge());
         btnPlayPause.showPlaying(current.playing());
         btnPlayPause.setDisable(current.isBusy());
@@ -191,6 +199,14 @@ public final class NowPlayingBarController {
         showQuality(current.file());
         showOutput();
         shown = current;
+    }
+
+    private void showMoodStrip(String styleClass) {
+        moodStrip.getStyleClass().removeIf(style -> style.startsWith(MoodNowPlaying.STYLE_PREFIX));
+        boolean show = !styleClass.isEmpty();
+        if (show) moodStrip.getStyleClass().add(styleClass);
+        moodStrip.setVisible(show);
+        moodStrip.setManaged(show);
     }
 
     private void showQuality(File file) {

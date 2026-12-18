@@ -17,6 +17,7 @@ import com.duhonha.dynamusic.plugin.api.Mood;
 import com.duhonha.dynamusic.service.AudioFeatures;
 import javafx.application.Platform;
 import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Pane;
 import javafx.stage.Screen;
 import javafx.util.Duration;
@@ -31,6 +32,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class AmbianceCoordinator {
+
+    private static final TrackType[] MOOD_KEYS = {
+        TrackType.PAUSED, TrackType.NORMAL, TrackType.RAGED, TrackType.ADVANTAGE
+    };
 
     private final AmbianceStage stage = new AmbianceStage();
     private final BoomerangBaker boomerangBaker = new BoomerangBaker();
@@ -59,6 +64,7 @@ public final class AmbianceCoordinator {
             applyDroppedBackground(path);
             Platform.runLater(onBackgroundDropped);
         });
+        stage.setOnMoodKey(number -> requestMood(MOOD_KEYS[number - 1], true));
     }
 
     public void open() {
@@ -83,6 +89,36 @@ public final class AmbianceCoordinator {
 
     public void applyScreen(int index) {
         stage.applyScreen(index);
+    }
+
+    public boolean isFullscreen() {
+        return stage.isFullscreen();
+    }
+
+    public void setFullscreen(boolean on) {
+        stage.setFullscreen(on);
+    }
+
+    public void setOnFullscreenChanged(Consumer<Boolean> callback) {
+        stage.setOnFullscreenChanged(callback);
+    }
+
+    public int screenNumber() {
+        return stage.screenNumber();
+    }
+
+    public WritableImage snapshot(double targetWidth) {
+        return stage.snapshot(targetWidth);
+    }
+
+    public void setOnTogglePlayback(Runnable handler) {
+        stage.setOnTogglePlayback(handler == null ? () -> { } : handler);
+    }
+
+    public boolean requestMood(TrackType type, boolean startPlaying) {
+        if (type == null || !moodGate.test(type)) return false;
+        moodRequester.accept(type, startPlaying);
+        return true;
     }
 
     public void setAudioSource(Supplier<AudioFeatures> source) {
@@ -152,10 +188,7 @@ public final class AmbianceCoordinator {
 
         @Override
         public boolean requestMood(Mood mood, boolean startPlaying) {
-            TrackType type = TrackType.valueOf(mood.name());
-            if (!moodGate.test(type)) return false;
-            moodRequester.accept(type, startPlaying);
-            return true;
+            return AmbianceCoordinator.this.requestMood(TrackType.valueOf(mood.name()), startPlaying);
         }
 
         @Override

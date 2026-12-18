@@ -109,7 +109,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             () -> modeShell.isListen(), lastListenTrack::placeholder);
     private final PlaylistPlayback playlistPlayback = new PlaylistPlayback(
             musicService, playlistManager, this::enterMode, this::refreshPlaylistView);
-    private final ActiveTransport transport = new ActiveTransport(musicService, playlistPlayback::startCurrent, () -> !modeShell.isListen());
+    private final ActiveTransport transport = new ActiveTransport(musicService, playlistPlayback::startCurrent, () -> !modeShell.isListen(),
+            () -> enterMode(MusicService.PlaybackMode.MOOD));
     private final RepeatSettings repeatSettings = new RepeatSettings(
             mode -> musicService.setLoop(mode.repeatsTrack()), playlistManager::setRepeat,
             mode -> musicService.setOnDemandLoop(mode.repeatsTrack()),
@@ -134,7 +135,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
         youTubeBarController.attach(this);
-        updateBarController.attach(this);
+        updateBarController.attach(this, modeShell.modeProperty());
         sceneBarController.attach(this);
         PluginBridge.attach(ambiance.plugins(), this, nowPlayingBarController, mainMenuController, mainRoot);
         ambianceToolbarController.attach(this);
@@ -247,6 +248,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
+    public void playbackProgress(Duration current, Duration total) {
+        if (musicService.getPlaybackMode() == MusicService.PlaybackMode.MOOD) moodPanelController.showProgress(current, total);
+    }
+
+    @Override
     public void togglePlayback() {
         toggleLastUsedPlayer();
     }
@@ -286,7 +292,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     public boolean moodKeysEnabled() {
-        return MoodShortcuts.enabled(sessionConfig.getAppMode(), modeTabPane.getSelectionModel().getSelectedItem(), moodsTab);
+        return MoodShortcuts.enabled(sessionConfig.getAppMode());
     }
 
     private void restoreRepeatModes(SessionConfig saved) {
@@ -317,7 +323,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void switchTrack(TrackType type, boolean startPlaying) {
         if (type == null || !musicService.isLoaded(type)) return;
         boolean fromOtherSource = musicService.getPlaybackMode() != MusicService.PlaybackMode.MOOD;
-        if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) return;
+        if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) {
+            if (!musicService.isPlaying()) musicService.fadeInAndPlay();
+            moodPanelController.refreshButtonStates();
+            return;
+        }
         boolean play = startPlaying || musicService.isPlaying();
         enterMode(MusicService.PlaybackMode.MOOD);
         musicService.switchTrack(type, play);
@@ -395,8 +405,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         manager.save(sessionConfig);
     }
 
-    @FXML
-    private void onOpenCafecito() {
+    @Override
+    public void openSupportPage() {
         if (hostServices != null) hostServices.showDocument(CAFECITO_URL);
     }
 

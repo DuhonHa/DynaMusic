@@ -1,6 +1,8 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.service.ReleaseNotes;
 import com.duhonha.dynamusic.service.ReleaseNotes.Release;
+import com.duhonha.dynamusic.service.UpdateManager;
 import javafx.geometry.Insets;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -16,6 +18,7 @@ final class WhatsNewDialog {
 
     private static final String TITLE = "What's new";
     private static final String CLOSE_LABEL = "Got it";
+    private static final String NO_NOTES = "There are no release notes for this version.";
     private static final double WIDTH = 460;
     private static final double MAX_HEIGHT = 420;
     private static final double RELEASE_SPACING = 16;
@@ -23,6 +26,17 @@ final class WhatsNewDialog {
     private static final double PADDING = 16;
 
     private WhatsNewDialog() {}
+
+    static void showCurrent(Window owner) {
+        List<Release> notes = ReleaseNotes.forVersion(ReleaseNotes.bundled(), UpdateManager.get().currentVersion());
+        if (notes.isEmpty()) {
+            Label empty = new Label(NO_NOTES);
+            empty.setPadding(new Insets(PADDING));
+            ThemedDialog.inform(owner, TITLE, empty, CLOSE_LABEL);
+            return;
+        }
+        show(owner, notes);
+    }
 
     static void show(Window owner, List<Release> releases) {
         VBox content = new VBox(RELEASE_SPACING);

@@ -16,12 +16,15 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.util.EnumMap;
@@ -30,7 +33,8 @@ import java.util.Map;
 public final class MoodPanelController {
 
     private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
-    private static final String PLAYING_MARK = "  ▶";
+    private static final String PLAYING_MARK = "Playing";
+    private static final String PAUSED_MARK = "Paused";
     private static final String STYLE_EMPTY = "btn-phase-empty";
     private static final String STYLE_ACTIVE = "btn-phase-active";
     private static final String STYLE_PLAYING = "btn-phase-playing";
@@ -57,7 +61,8 @@ public final class MoodPanelController {
 
     private static final class MoodCard {
         final Label title = new Label();
-        String baseTitle;
+        final Label state = new Label();
+        final ProgressBar progress = new ProgressBar(0);
         final Label track = new Label();
         final Circle dot = new Circle(5);
         final Label preset = new Label();
@@ -119,8 +124,16 @@ public final class MoodPanelController {
             if (selected) b.getStyleClass().add(STYLE_ACTIVE);
             if (playing) b.getStyleClass().add(STYLE_PLAYING);
             MoodCard card = moodCards.get(t);
-            card.title.setText(card.baseTitle + (playing ? PLAYING_MARK : ""));
+            boolean isActive = t == activeMood;
+            card.state.setText(playing ? PLAYING_MARK : (selected && t != TrackType.PAUSED ? PAUSED_MARK : ""));
+            card.progress.setVisible(isActive);
+            if (!isActive) card.progress.setProgress(0);
         }
+    }
+
+    void showProgress(Duration current, Duration total) {
+        if (total == null || total.lessThanOrEqualTo(Duration.ZERO)) return;
+        moodCards.get(activeMood).progress.setProgress(Math.min(1, current.toMillis() / total.toMillis()));
     }
 
     @FXML private void onSwitchToPaused() { host.switchTrack(TrackType.PAUSED); }
@@ -131,10 +144,17 @@ public final class MoodPanelController {
     private void bindCard(TrackType type, Button button, int number, MoodBackgroundMenu backgroundMenu) {
         MoodCard card = new MoodCard();
 
-        card.baseTitle = "[" + number + "] " + type.name();
+        button.getStyleClass().add("mood-" + type.name().toLowerCase());
         Label title = card.title;
-        title.setText(card.baseTitle);
+        title.setText(number + " · " + DisplayNames.capitalize(type.name()));
         title.getStyleClass().add("card-title");
+        card.state.getStyleClass().add("card-state");
+        HBox titleRow = new HBox(8, title, card.state);
+        titleRow.setAlignment(Pos.CENTER);
+        card.progress.getStyleClass().add("mood-progress");
+        card.progress.setMaxWidth(Double.MAX_VALUE);
+        card.progress.setPrefHeight(4);
+        card.progress.setVisible(false);
         card.track.getStyleClass().add("card-track");
         card.track.setMaxWidth(190);
         card.track.setAlignment(Pos.CENTER);
@@ -142,10 +162,14 @@ public final class MoodPanelController {
         HBox auraRow = new HBox(5, card.dot, card.preset);
         auraRow.setAlignment(Pos.CENTER);
 
-        VBox box = new VBox(4, title, card.track, auraRow);
+        VBox box = new VBox(4, titleRow, card.track, auraRow);
         box.setAlignment(Pos.CENTER);
+        VBox.setVgrow(box, Priority.ALWAYS);
+        VBox content = new VBox(box, card.progress);
+        content.setAlignment(Pos.CENTER);
+        content.prefWidthProperty().bind(button.widthProperty().subtract(24));
         button.setText(null);
-        button.setGraphic(box);
+        button.setGraphic(content);
         button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         button.setMinWidth(0);
 

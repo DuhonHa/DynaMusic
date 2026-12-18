@@ -1,3 +1,12 @@
+## 3.0.0
+- Session mood cards always show their color, say Playing or Paused, and show how far the track has gone.
+- Keys 1 to 4 switch mood from any tab in Session, also from the number pad, and never while you type in a field. Clicking the active mood while it is paused resumes it.
+- New Players see block above the moods: a live thumbnail of the ambiance window, the screen it is on, an On screen switch and a menu for the screen and fullscreen.
+- The ambiance window goes fullscreen with F11 and leaves it with Esc, hides the pointer when the mouse stops over it, and answers to 1 to 4 and Space.
+- In Session the now playing bar shows the scene and the mood with its color, and Play resumes the mood instead of a paused playlist.
+- New Help menu with Keyboard shortcuts, What's new and Support the project, which left the toolbar.
+- The update bar waits until you are back in Listen, so it never moves the layout during a game.
+
 ## 2.4.1
 - Scenes can be imported and exported as .dynascene.json files: drop them on the window, or use Import in the scene bar or the File menu. The format is simple enough to ask an AI to write scenes for you, with your own songs. The guide is in docs/import-export.md.
 - Playlists: Export now opens the usual Save dialog with the playlist name filled in, and the new Import button opens the files to bring in. Both are also in the File menu and remember the last folder. Dropping a playlist on the window or dragging Export to a folder still work.

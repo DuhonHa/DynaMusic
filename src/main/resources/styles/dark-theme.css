@@ -984,3 +984,55 @@
 .mini-player-drag { -fx-background-color: transparent; }
 .mini-player-title { -fx-font-size: 14px; }
 .mini-player-artist { -fx-font-size: 12px; }
+
+.btn-phase.mood-paused { -fx-background-color: #1d2021; -fx-border-color: #7f8c8d; -fx-text-fill: #cfd6d7; }
+.btn-phase.mood-normal { -fx-background-color: #14261b; -fx-border-color: #27ae60; -fx-text-fill: #d3f2e0; }
+.btn-phase.mood-raged { -fx-background-color: #2a1514; -fx-border-color: #c0392b; -fx-text-fill: #f5d6d2; }
+.btn-phase.mood-advantage { -fx-background-color: #13222f; -fx-border-color: #2980b9; -fx-text-fill: #d2e6f5; }
+.btn-phase.mood-paused:hover { -fx-background-color: #2a2e2f; -fx-border-color: #95a5a6; }
+.btn-phase.mood-normal:hover { -fx-background-color: #1b3626; -fx-border-color: #2ecc71; }
+.btn-phase.mood-raged:hover { -fx-background-color: #3a1c1a; -fx-border-color: #e74c3c; }
+.btn-phase.mood-advantage:hover { -fx-background-color: #1a3144; -fx-border-color: #3498db; }
+.btn-phase.mood-paused.btn-phase-playing { -fx-background-color: #7f8c8d; -fx-border-color: #95a5a6; -fx-text-fill: #000000; }
+.btn-phase.mood-normal.btn-phase-playing { -fx-background-color: #27ae60; -fx-border-color: #2ecc71; -fx-text-fill: #ffffff; }
+.btn-phase.mood-raged.btn-phase-playing { -fx-background-color: #c0392b; -fx-border-color: #e74c3c; -fx-text-fill: #ffffff; }
+.btn-phase.mood-advantage.btn-phase-playing { -fx-background-color: #2980b9; -fx-border-color: #3498db; -fx-text-fill: #ffffff; }
+.btn-phase.mood-paused.btn-phase-active { -fx-border-color: #95a5a6; }
+.btn-phase.mood-normal.btn-phase-active { -fx-border-color: #2ecc71; }
+.btn-phase.mood-raged.btn-phase-active { -fx-border-color: #e74c3c; }
+.btn-phase.mood-advantage.btn-phase-active { -fx-border-color: #3498db; }
+.btn-phase.btn-phase-empty { -fx-opacity: 0.6; -fx-border-style: segments(6, 4); }
+.btn-phase.mood-paused:drop-target, .btn-phase.mood-normal:drop-target, .btn-phase.mood-raged:drop-target, .btn-phase.mood-advantage:drop-target { -fx-background-color: #4a4a5c; -fx-border-color: #ffffff; -fx-opacity: 1; }
+.btn-phase .card-state { -fx-font-size: 11px; -fx-font-weight: bold; -fx-opacity: 0.9; }
+.btn-phase .mood-progress { -fx-pref-height: 4px; -fx-padding: 0; }
+.btn-phase .mood-progress .track { -fx-background-color: rgba(255, 255, 255, 0.12); -fx-background-radius: 0; -fx-background-insets: 0; }
+.btn-phase .mood-progress .bar { -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-background-insets: 0; -fx-padding: 2px; }
+.btn-phase.mood-paused .mood-progress .bar { -fx-background-color: #95a5a6; }
+.btn-phase.mood-normal .mood-progress .bar { -fx-background-color: #2ecc71; }
+.btn-phase.mood-raged .mood-progress .bar { -fx-background-color: #e74c3c; }
+.btn-phase.mood-advantage .mood-progress .bar { -fx-background-color: #3498db; }
+.btn-phase.btn-phase-playing .mood-progress .bar { -fx-background-color: #ffffff; }
+.now-playing-mood-strip { -fx-background-color: #6a6a72; -fx-background-radius: 2px; }
+.now-playing-mood-strip.mood-strip-paused { -fx-background-color: #95a5a6; }
+.now-playing-mood-strip.mood-strip-normal { -fx-background-color: #2ecc71; }
+.now-playing-mood-strip.mood-strip-raged { -fx-background-color: #e74c3c; }
+.now-playing-mood-strip.mood-strip-advantage { -fx-background-color: #3498db; }
+.shortcut-section { -fx-text-fill: #ffffff; -fx-font-size: 13px; -fx-font-weight: bold; }
+.shortcut-keys { -fx-text-fill: #ffffff; -fx-font-size: 12px; -fx-font-family: monospace; }
+.shortcut-action { -fx-text-fill: #b3b3b3; -fx-font-size: 12px; }
+.ambiance-thumb {
+    -fx-background-color: #14141a;
+    -fx-border-color: #4f4f5c;
+    -fx-border-width: 1px;
+    -fx-min-width: 130px;
+    -fx-pref-width: 130px;
+    -fx-max-width: 130px;
+    -fx-min-height: 74px;
+    -fx-pref-height: 74px;
+    -fx-max-height: 74px;
+}
+.ambiance-title { -fx-text-fill: #ffffff; -fx-font-size: 13px; -fx-font-weight: bold; }
+.ambiance-where { -fx-text-fill: #b0b0b8; -fx-font-size: 12px; }
+.menu-button.ambiance-menu > .label { -fx-padding: 0px; }
+.layout-narrow .ambiance-thumb { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-pref-width: 0px; -fx-padding: 0px; -fx-border-width: 0px; }
+.layout-narrow .ambiance-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }

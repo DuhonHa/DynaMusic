@@ -49,13 +49,10 @@
             <ToggleButton fx:id="btnToggleLibrary" text="Library" onAction="#onToggleLibrary" selected="true" minWidth="-Infinity"
                           styleClass="btn-toggle"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Hyperlink text="☕ Support the project" onAction="#onOpenCafecito" styleClass="link-support"/>
-            <fx:include fx:id="ambianceToolbar" source="ambiance_toolbar.fxml"/>
         </HBox>
 
         <SplitPane fx:id="mainSplit" VBox.vgrow="ALWAYS" dividerPositions="0.3" styleClass="main-split">
 
-            <!-- Column 1: Library -->
             <VBox fx:id="leftPanel" spacing="10">
                 <padding>
                     <Insets top="10" right="8" bottom="10" left="10"/>
@@ -70,7 +67,7 @@
                     <Insets top="10" right="10" bottom="10" left="10"/>
                 </padding>
 
-                <!-- T-10: TabPane que agrupa los modos Moods y Playlists -->
+                <fx:include fx:id="ambianceToolbar" source="ambiance_toolbar.fxml"/>
                 <TabPane fx:id="modeTabPane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
 
                     <Tab fx:id="moodsTab" text="Moods" styleClass="session-only">
@@ -79,7 +76,6 @@
                         </content>
                     </Tab>
 
-                    <!-- T-11: Tab Playlists: panel de gestión de playlists -->
                     <Tab fx:id="playlistsTab" text="Playlists">
                         <content>
                             <VBox spacing="14">
