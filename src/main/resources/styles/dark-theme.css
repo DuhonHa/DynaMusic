@@ -1097,3 +1097,26 @@
 .library-rail > .btn-icon { -fx-padding: 6px 4px; }
 .playlist-row-duration { -fx-text-fill: #b0b0b8; -fx-font-size: 12px; }
 .list-cell:filled:selected .playlist-row-duration { -fx-text-fill: #ffffff; }
+
+.folder-chip {
+    -fx-font-size: 11px;
+    -fx-padding: 3px 10px;
+    -fx-text-fill: #b0b0b8;
+}
+.window-header .mode-switch {
+    -fx-padding: 0;
+}
+.window-header .mode-switch-button {
+    -fx-font-size: 13px;
+    -fx-padding: 5px 20px;
+}
+.window-header .mode-switch-button:selected {
+    -fx-background-color: -mood-accent;
+    -fx-border-color: -mood-accent;
+    -fx-text-fill: #0b0b0e;
+    -fx-font-weight: bold;
+}
+#window-paused .window-header .mode-switch-button:selected { -fx-background-color: #95a5a6; -fx-border-color: #95a5a6; }
+#window-normal .window-header .mode-switch-button:selected { -fx-background-color: #2ecc71; -fx-border-color: #2ecc71; }
+#window-raged .window-header .mode-switch-button:selected { -fx-background-color: #e74c3c; -fx-border-color: #e74c3c; }
+#window-advantage .window-header .mode-switch-button:selected { -fx-background-color: #3498db; -fx-border-color: #3498db; }

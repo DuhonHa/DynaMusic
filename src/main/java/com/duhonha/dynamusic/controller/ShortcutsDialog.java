@@ -13,6 +13,7 @@ final class ShortcutsDialog {
     private static final String[][] MAIN = {
         {"Space", "Play or pause"},
         {"1–4", "Switch mood in Session"},
+        {"Ctrl+F", "Search the library"},
         {"Ctrl+V", "Paste files, folders or playlists"},
         {"Delete", "Remove the selected track from a playlist"},
         {"Enter", "Play the selected item"},

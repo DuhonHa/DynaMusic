@@ -459,6 +459,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override public String windowMoodId() { return mainRoot.getId(); }
     @Override public Window window() { return mainRoot.getScene().getWindow(); }
     @Override public void openMusicFolder() { libraryPanelController.openFolder(); }
+    @Override public void showLibrary() { if (!libraryVisibility.isVisible()) onToggleLibrary(); }
+    @Override public void showSession() { modeShell.showSession(); }
     @Override public void importPlaylists() { playlistPanelController.importFromDialog(); }
     @Override public void exportPlaylist() { playlistPanelController.exportToDialog(); }
     @Override public void importScenes() { sceneBarController.importFromDialog(); }

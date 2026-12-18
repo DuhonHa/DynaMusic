@@ -35,9 +35,9 @@
                     <fx:include fx:id="mainMenu" source="menu_bar.fxml"/>
                 </HBox>
             </leading>
-            <trailing>
+            <center>
                 <fx:include fx:id="modeSwitch" source="mode_switch.fxml"/>
-            </trailing>
+            </center>
         </HeaderBar>
 
         <fx:include fx:id="updateBar" source="update_bar.fxml"/>

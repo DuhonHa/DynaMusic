@@ -3,6 +3,8 @@ package com.duhonha.dynamusic.controller;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.model.AppMode;
 import com.duhonha.dynamusic.service.FfmpegLocator;
+import com.duhonha.dynamusic.service.MusicService;
+import com.duhonha.dynamusic.tags.TrackTagStore;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -17,14 +19,19 @@ import javafx.beans.property.StringProperty;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -43,6 +50,9 @@ public final class LibraryPanelController {
 
     private static final Duration SEARCH_DEBOUNCE = Duration.millis(200);
     private static final long TYPE_AHEAD_TIMEOUT_MILLIS = 1000;
+    private static final int TAG_BATCH = 200;
+    private static final String CHANGE_FOLDER = "Change music folder";
+    private static final KeyCodeCombination FIND = new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
 
     private static final ExecutorService SCAN_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "library-scan");
@@ -58,6 +68,12 @@ public final class LibraryPanelController {
         void startPreview(File file);
 
         boolean pasteYoutubeLink();
+
+        MusicService musicService();
+
+        void showLibrary();
+
+        void showSession();
     }
 
 
@@ -71,11 +87,15 @@ public final class LibraryPanelController {
     @FXML private ToggleButton btnAlbums;
     @FXML private ToggleButton btnArtists;
     @FXML private Label lblViewStatus;
+    @FXML private Button btnFolderChip;
     @FXML private StackPane foldersStack;
     @FXML private Node browsePanel;
     @FXML private BrowsePanelController browsePanelController;
 
     private Host host;
+    private TrackTagStore tags;
+    private final Tooltip chipTip = new Tooltip();
+    private Scene findScene;
     private File rootFolder;
     private final LibraryRootSelection libraryRoot = new LibraryRootSelection();
     private final StringProperty rootFolderPath = new SimpleStringProperty("");
@@ -89,13 +109,17 @@ public final class LibraryPanelController {
 
     void attach(Host host, ReadOnlyObjectProperty<AppMode> mode) {
         this.host = host;
+        tags = host.musicService().tags();
+        tags.onLoaded(this::onTagsLoaded);
+        btnFolderChip.setTooltip(chipTip);
+        attachSearch();
         attachViews(host, mode);
         emptyState.visibleProperty().bind(treeFiles.rootProperty().isNull().and(loading.not()));
         loadingLabel.visibleProperty().bind(treeFiles.rootProperty().isNull().and(loading));
         treeFiles.visibleProperty().bind(treeFiles.rootProperty().isNotNull());
         searchDebounce.setOnFinished(e -> rebuildTree());
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> onSearchChanged(newVal));
-        treeFiles.setCellFactory(tv -> new LibraryCell(host));
+        treeFiles.setCellFactory(tv -> new LibraryCell(host, tags));
         FfmpegLocator.onResolved(() -> Platform.runLater(treeFiles::refresh));
         treeFiles.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) {
@@ -111,6 +135,49 @@ public final class LibraryPanelController {
                 selectedItem().filter(file -> !file.isDirectory()).ifPresent(host::startPreview);
             }
         });
+    }
+
+    private void attachSearch() {
+        txtSearch.setOnKeyPressed(e -> {
+            if (e.getCode() != KeyCode.ESCAPE || txtSearch.getText().isEmpty()) return;
+            txtSearch.clear();
+            e.consume();
+        });
+        txtSearch.sceneProperty().addListener((obs, previous, scene) -> {
+            if (scene == null || scene == findScene) return;
+            findScene = scene;
+            scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onFindShortcut);
+        });
+    }
+
+    private void onFindShortcut(KeyEvent e) {
+        if (!FIND.match(e)) return;
+        host.showLibrary();
+        if (shownView.get().browses()) btnFolders.setSelected(true);
+        Platform.runLater(() -> {
+            txtSearch.requestFocus();
+            txtSearch.selectAll();
+        });
+        e.consume();
+    }
+
+    private void onTagsLoaded() {
+        treeFiles.refresh();
+        if (!txtSearch.getText().isBlank()) searchDebounce.playFromStart();
+    }
+
+    private void requestTags(TreeItem<File> root) {
+        List<File> files = new ArrayList<>();
+        collectFiles(root, files);
+        for (int from = 0; from < files.size(); from += TAG_BATCH) {
+            tags.request(files.subList(from, Math.min(from + TAG_BATCH, files.size())));
+        }
+    }
+
+    private static void collectFiles(TreeItem<File> node, List<File> files) {
+        if (node == null) return;
+        if (node.getValue() != null && node.getValue().isFile()) files.add(node.getValue());
+        node.getChildren().forEach(child -> collectFiles(child, files));
     }
 
     private void attachViews(Host host, ReadOnlyObjectProperty<AppMode> mode) {
@@ -148,7 +215,13 @@ public final class LibraryPanelController {
     }
 
     private void refreshViewStatus() {
-        lblViewStatus.setText(shownView.get().status(rootFolderPath.get(), browsePanelController.statusProperty().get()));
+        String path = rootFolderPath.get();
+        boolean browsing = shownView.get().browses();
+        btnFolderChip.setText(path.isEmpty() ? "📂 Choose music folder" : "📂 " + path);
+        chipTip.setText(path.isEmpty() ? CHANGE_FOLDER : path + "\n" + CHANGE_FOLDER);
+        lblViewStatus.setText(browsing ? shownView.get().status(path, browsePanelController.statusProperty().get()) : "");
+        lblViewStatus.setVisible(browsing);
+        lblViewStatus.setManaged(browsing);
     }
 
     private void onSearchChanged(String text) {
@@ -220,6 +293,11 @@ public final class LibraryPanelController {
     }
 
     @FXML
+    private void onTrySession() {
+        host.showSession();
+    }
+
+    @FXML
     private void onPasteYoutubeLink() {
         if (host.pasteYoutubeLink()) return;
         lblEmptyHint.setVisible(true);
@@ -278,7 +356,8 @@ public final class LibraryPanelController {
         if (rootFolder == null) return;
         int generation = scanGeneration.incrementAndGet();
         LibraryScanner scanner = new LibraryScanner(
-                new LibraryFilter(txtSearch.getText()), () -> scanGeneration.get() != generation);
+                new LibraryFilter(txtSearch.getText()), () -> scanGeneration.get() != generation,
+                file -> FolderTrackText.title(tags.peek(file)));
         File folder = rootFolder;
         loading.set(true);
         Task<TreeItem<File>> scan = new Task<>() {
@@ -296,6 +375,7 @@ public final class LibraryPanelController {
         if (generation != scanGeneration.get()) return;
         loading.set(false);
         treeFiles.setRoot(root);
+        requestTags(root);
         if (pendingReveal == null) return;
         File file = pendingReveal;
         pendingReveal = null;

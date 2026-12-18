@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 final class LibraryScanner {
 
@@ -15,11 +16,17 @@ final class LibraryScanner {
 
     private final LibraryFilter filter;
     private final BooleanSupplier cancelled;
+    private final Function<File, String> titles;
     private final VisitedFolders visited = new VisitedFolders();
 
     LibraryScanner(LibraryFilter filter, BooleanSupplier cancelled) {
+        this(filter, cancelled, file -> "");
+    }
+
+    LibraryScanner(LibraryFilter filter, BooleanSupplier cancelled, Function<File, String> titles) {
         this.filter = filter;
         this.cancelled = cancelled;
+        this.titles = titles;
     }
 
     TreeItem<File> scan(File rootFolder) {
@@ -38,10 +45,14 @@ final class LibraryScanner {
         for (File entry : entries) {
             if (entry.isDirectory()) {
                 addFolder(parent, entry, depth + 1, active);
-            } else if (AudioFileCollector.isAudioFile(entry) && active.matches(entry.getName())) {
+            } else if (AudioFileCollector.isAudioFile(entry) && matches(active, entry)) {
                 parent.getChildren().add(new TreeItem<>(entry));
             }
         }
+    }
+
+    private boolean matches(LibraryFilter active, File file) {
+        return active.matches(file.getName()) || (!active.isEmpty() && active.matches(titles.apply(file)));
     }
 
     private void addFolder(TreeItem<File> parent, File folder, int depth, LibraryFilter active) {

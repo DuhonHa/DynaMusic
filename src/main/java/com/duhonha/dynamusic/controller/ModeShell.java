@@ -35,6 +35,10 @@ final class ModeShell implements ModeSwitchController.Host {
         apply(AppMode.SESSION);
     }
 
+    void showSession() {
+        request(AppMode.SESSION);
+    }
+
     void restore() {
         AppMode saved = session.getAppMode();
         if (saved != mode.get()) enter(saved);
