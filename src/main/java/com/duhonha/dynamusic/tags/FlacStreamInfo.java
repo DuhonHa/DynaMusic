@@ -18,9 +18,10 @@ final class FlacStreamInfo {
     }
 
     static long millis(ByteSource source) throws IOException {
-        if (source.length() < HEADER_BYTES) return UNKNOWN;
+        long start = Id3Prefix.size(source);
+        if (source.length() - start < HEADER_BYTES) return UNKNOWN;
         byte[] head = new byte[HEADER_BYTES];
-        source.readAt(0, head, HEADER_BYTES);
+        source.readAt(start, head, HEADER_BYTES);
         if (!Arrays.equals(Arrays.copyOf(head, STREAM_MARKER.length), STREAM_MARKER)) return UNKNOWN;
         if ((head[4] & BLOCK_TYPE_MASK) != STREAMINFO_TYPE) return UNKNOWN;
         long rate = ((head[RATE_OFFSET] & 0xFFL) << 12) | ((head[RATE_OFFSET + 1] & 0xFFL) << 4)

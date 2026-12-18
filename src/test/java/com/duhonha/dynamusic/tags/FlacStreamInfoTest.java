@@ -37,6 +37,19 @@ class FlacStreamInfoTest {
     }
 
     @Test
+    void skipsLeadingId3Tag() throws IOException {
+        byte[] stream = flac(44_100, 44_100L * 60);
+        byte[] tagged = new byte[10 + 5 + stream.length];
+        tagged[0] = 0x49;
+        tagged[1] = 0x44;
+        tagged[2] = 0x33;
+        tagged[3] = 3;
+        tagged[9] = 5;
+        System.arraycopy(stream, 0, tagged, 15, stream.length);
+        assertEquals(60_000, FlacStreamInfo.millis(ByteSource.ofBytes(tagged)));
+    }
+
+    @Test
     void unknownWhenNotFlac() throws IOException {
         assertEquals(FlacStreamInfo.UNKNOWN, FlacStreamInfo.millis(ByteSource.ofBytes(new byte[42])));
     }

@@ -6,7 +6,7 @@
 
     <groupId>com.duhonha</groupId>
     <artifactId>dynamusic</artifactId>
-    <version>2.4.0</version>
+    <version>3.0.0</version>
     <name>DynaMusic</name>
 
     <properties>

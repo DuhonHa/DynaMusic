@@ -13,7 +13,7 @@
 - The library folds from its own header and starts folded in Session. A chip shows the music folder; click it to change it.
 - The folder tree shows track numbers and titles from the tags. Ctrl+F jumps to the search and Esc clears it.
 - Paste a YouTube link anywhere to play it now, add it to a playlist or use it for the active mood. Enter in the link field plays it.
-- Playlists show each track's length (FLAC) and the total, Delete asks first, and Add selected says what it adds.
+- Playlists show each track's length and the total, for every audio format, Delete asks first, and Add selected says what it adds.
 - The now playing bar has tooltips, the volume shows its percentage, and clicking the title jumps to the playing track.
 - Drop a plugin .jar on the Plugins tab to install it.
 - The Listen and Session switch sits in the middle of the header and takes the color of the mood.

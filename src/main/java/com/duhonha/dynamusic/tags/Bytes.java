@@ -28,6 +28,14 @@ final class Bytes {
                 | ((long) u8(bytes, offset + 1) << BITS_PER_BYTE) | u8(bytes, offset);
     }
 
+    static int u16le(byte[] bytes, int offset) {
+        return (u8(bytes, offset + 1) << BITS_PER_BYTE) | u8(bytes, offset);
+    }
+
+    static long u64le(byte[] bytes, int offset) {
+        return (u32le(bytes, offset + INT_BYTES) << 32) | u32le(bytes, offset);
+    }
+
     static long u64be(byte[] bytes, int offset) {
         return (u32be(bytes, offset) << 32) | u32be(bytes, offset + INT_BYTES);
     }
