@@ -6,6 +6,18 @@
 - In Session the now playing bar shows the scene and the mood with its color, and Play resumes the mood instead of a paused playlist.
 - New Help menu with Keyboard shortcuts, What's new and Support the project, which left the toolbar.
 - The update bar waits until you are back in Listen, so it never moves the layout during a game.
+- New scene editor in one window: the moods on the left with their look and track, and Track, Look and Background on the right. Drop or paste a track, pick a preset, fold colors and levels under Customize, and choose Same as scene or Own background. Every change shows Saved with an Undo. Duplicate, Export and a red Delete sit at the top.
+- The scene bar is simpler: Edit and + New, with Duplicate scene and Import scenes in the New menu.
+- Drop an image or a video on a mood card to make it that mood's background.
+- In Session the moods stay on screen while you use Aura, Plugins or Playlists in the tabs below. The aura says if it follows the mood or overrides it, with Back to mood.
+- The library folds from its own header and starts folded in Session. A chip shows the music folder; click it to change it.
+- The folder tree shows track numbers and titles from the tags. Ctrl+F jumps to the search and Esc clears it.
+- Paste a YouTube link anywhere to play it now, add it to a playlist or use it for the active mood. Enter in the link field plays it.
+- Playlists show each track's length (FLAC) and the total, Delete asks first, and Add selected says what it adds.
+- The now playing bar has tooltips, the volume shows its percentage, and clicking the title jumps to the playing track.
+- Drop a plugin .jar on the Plugins tab to install it.
+- The Listen and Session switch sits in the middle of the header and takes the color of the mood.
+- Background editor: drop or paste a file, and drag the start and end marks. Clear cache shows how much it frees. The ambiance window shows which mood gets the background while you drag an image over it.
 
 ## 2.4.1
 - Scenes can be imported and exported as .dynascene.json files: drop them on the window, or use Import in the scene bar or the File menu. The format is simple enough to ask an AI to write scenes for you, with your own songs. The guide is in docs/import-export.md.
