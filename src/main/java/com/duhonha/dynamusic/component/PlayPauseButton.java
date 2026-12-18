@@ -6,8 +6,8 @@ import javafx.scene.shape.SVGPath;
 
 public final class PlayPauseButton extends Button {
 
-    private static final String PLAY_TIP = "Play";
-    private static final String PAUSE_TIP = "Pause";
+    private static final String PLAY_TIP = "Play · Space";
+    private static final String PAUSE_TIP = "Pause · Space";
     private static final String STYLE_CLASS = "btn-spotify-circle";
 
     private final Tooltip tooltip = new Tooltip();

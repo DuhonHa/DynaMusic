@@ -1037,8 +1037,6 @@
 .layout-narrow .ambiance-thumb { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-pref-width: 0px; -fx-padding: 0px; -fx-border-width: 0px; }
 .layout-narrow .ambiance-title { visibility: hidden; -fx-max-width: 0px; -fx-min-width: 0px; -fx-padding: 0px; }
 
-/* ==================================================================   Scene editor: slot list, drop zone, footer
-   ========================================================================= */
 .btn-danger {
     -fx-background-color: #5a1f24;
     -fx-text-fill: #ffb4b4;
@@ -1095,6 +1093,7 @@
 .editor-footer {
     -fx-padding: 0 4;
 }
-=======
 .library-rail { -fx-background-color: #121214; -fx-border-color: transparent #24242b transparent transparent; -fx-border-width: 0 1px 0 0; }
 .library-rail > .btn-icon { -fx-padding: 6px 4px; }
+.playlist-row-duration { -fx-text-fill: #b0b0b8; -fx-font-size: 12px; }
+.list-cell:filled:selected .playlist-row-duration { -fx-text-fill: #ffffff; }

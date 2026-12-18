@@ -12,6 +12,7 @@ import com.duhonha.dynamusic.service.M3uPlaylist;
 import com.duhonha.dynamusic.service.MusicService;
 import com.duhonha.dynamusic.service.PlaylistImport;
 import com.duhonha.dynamusic.service.PlaylistManager;
+import com.duhonha.dynamusic.tags.TrackLengthStore;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -26,6 +27,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Window;
@@ -38,6 +40,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -84,6 +87,7 @@ public final class PlaylistPanelController {
     @FXML private Button btnExportPlaylist;
     @FXML private Button btnRenamePlaylist;
     @FXML private Button btnDeletePlaylist;
+    @FXML private Button btnAddToPlaylist;
     @FXML private StackPane trackArea;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -96,6 +100,7 @@ public final class PlaylistPanelController {
     private boolean refreshing = false;
     private final DragActivity dragActivity = new DragActivity();
     private File followedTrack;
+    private final TrackLengthStore lengths = new TrackLengthStore(Platform::runLater);
 
     void attach(Host host) {
         this.host = host;
@@ -110,6 +115,8 @@ public final class PlaylistPanelController {
         });
         host.nowPlaying().snapshotProperty().addListener((obs, oldValue, newValue) -> refreshPlayingState());
         host.musicService().tags().onLoaded(this::refreshRowLabels);
+        lengths.onLoaded(this::refreshRowLabels);
+        watchLibrarySelection();
         FfmpegLocator.onResolved(() -> Platform.runLater(lstPlaylistTracks::refresh));
         lstPlaylistTracks.setPlaceholder(emptyListHint());
         installExport();
@@ -152,6 +159,42 @@ public final class PlaylistPanelController {
         lstPlaylistTracks.getItems().add(PlaylistRow.pending(text));
     }
 
+    void revealPlaying() {
+        File playing = playingPlaylistTrack();
+        int index = playlistManager.currentDisplayIndex();
+        if (playing == null || index < 0 || index >= lstPlaylistTracks.getItems().size()) return;
+        RowRange visible = VisibleRows.of(lstPlaylistTracks);
+        if (!visible.contains(index)) lstPlaylistTracks.scrollTo(PlayingRowScroll.topIndexFor(index, visible));
+        lstPlaylistTracks.getSelectionModel().select(index);
+    }
+
+    private String counterText() {
+        String counter = playlistManager.counterLabel();
+        List<PlaylistItem> items = playlistManager.getActiveItems();
+        if (items.isEmpty()) return counter;
+        long total = 0;
+        for (PlaylistItem item : items) {
+            OptionalLong length = lengths.peek(new File(item.getPath()));
+            if (length.isEmpty()) return counter;
+            total += length.getAsLong();
+        }
+        return counter + " · " + DurationText.total(total);
+    }
+
+    private void refreshAddButton() {
+        Optional<File> selected = host.selectedLibraryItem();
+        btnAddToPlaylist.setText(AddSelectedLabel.of(selected));
+        btnAddToPlaylist.setDisable(selected.isEmpty());
+    }
+
+    private void watchLibrarySelection() {
+        lstPlaylistTracks.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (scene == null) return;
+            scene.addEventFilter(MouseEvent.MOUSE_RELEASED, e -> Platform.runLater(this::refreshAddButton));
+            scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> Platform.runLater(this::refreshAddButton));
+        });
+    }
+
     private List<PlaylistRow> activeRows() {
         List<PlaylistItem> items = playlistManager.getActiveItems();
         List<String> sections = playlistManager.isTransientActive()
@@ -160,16 +203,19 @@ public final class PlaylistPanelController {
         List<PlaylistRow> rows = new ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i++) {
             PlaylistItem item = items.get(i);
-            PlaylistRow row = PlaylistRow.of(item, host.musicService().tags().peek(new File(item.getPath())));
+            PlaylistRow row = PlaylistRow.of(item, host.musicService().tags().peek(new File(item.getPath())),
+                    lengths.peek(new File(item.getPath())));
             rows.add(sections.isEmpty() ? row : row.inSection(sections.get(i)));
         }
         return rows;
     }
 
     private void requestTags() {
-        host.musicService().tags().request(playlistManager.getActiveItems().stream()
+        List<File> files = playlistManager.getActiveItems().stream()
                 .map(item -> new File(item.getPath()))
-                .toList());
+                .toList();
+        host.musicService().tags().request(files);
+        lengths.request(files);
     }
 
     private void refreshRowLabels() {
@@ -178,11 +224,12 @@ public final class PlaylistPanelController {
             PlaylistRow row = rows.get(i);
             if (!row.equals(lstPlaylistTracks.getItems().get(i))) lstPlaylistTracks.getItems().set(i, row);
         }
+        lblTrackCounter.setText(counterText());
     }
 
     private void refreshPlayingState() {
         lstPlaylistTracks.refresh();
-        lblTrackCounter.setText(playlistManager.counterLabel());
+        lblTrackCounter.setText(counterText());
         File previous = followedTrack;
         File playing = playingPlaylistTrack();
         followedTrack = playing;
@@ -236,10 +283,11 @@ public final class PlaylistPanelController {
             btnExportPlaylist.setDisable(noSavedPlaylist);
             btnDeletePlaylist.setDisable(noSavedPlaylist);
             requestTags();
+            refreshAddButton();
             selectTrackRow(selected);
             lstPlaylistTracks.refresh();
 
-            lblTrackCounter.setText(playlistManager.counterLabel());
+            lblTrackCounter.setText(counterText());
         } finally {
             refreshing = false;
         }
@@ -333,13 +381,14 @@ public final class PlaylistPanelController {
     private void onDeletePlaylist() {
         String name = cmbPlaylist.getValue();
         if (name == null) return;
-        boolean isEmpty = playlistManager.getPlaylists().stream()
+        int count = playlistManager.getPlaylists().stream()
             .filter(p -> p.getName().equals(name))
             .findFirst()
-            .map(p -> p.getPaths().isEmpty())
-            .orElse(true);
-        if (!isEmpty && !ThemedDialog.confirm(window(), "Delete playlist",
-                "Delete the playlist \"" + name + "\"? Your music files are not touched.", "Delete", "Cancel")) {
+            .map(p -> p.getPaths().size())
+            .orElse(0);
+        if (count > 0 && !ThemedDialog.ask(window(), "Delete playlist", "Delete \"" + name + "\"?",
+                "Its " + (count == 1 ? "1 track leaves" : count + " tracks leave")
+                        + " the playlist. The files stay on disk.", "Delete playlist", "Cancel")) {
             return;
         }
         playlistManager.deletePlaylist(name);

@@ -6,6 +6,7 @@ import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.service.MusicService;
 import javafx.beans.property.DoubleProperty;
 import javafx.fxml.FXML;
+import javafx.scene.control.Tooltip;
 
 public final class VolumeController {
 
@@ -25,10 +26,12 @@ public final class VolumeController {
     @FXML private FilledSlider sldMasterVolume;
 
     private Host host;
+    private final Tooltip volumeTip = new Tooltip();
     private double volumeBeforeMute = UNMUTE_FALLBACK;
 
     void attach(Host host) {
         this.host = host;
+        sldMasterVolume.setTooltip(volumeTip);
         showLevel(host.session().getMasterVolume());
         sldMasterVolume.setValue(host.session().getMasterVolume());
         sldMasterVolume.valueProperty().addListener((obs, oldValue, newValue) -> {
@@ -71,6 +74,7 @@ public final class VolumeController {
     }
 
     private void showLevel(double volume) {
+        volumeTip.setText("Volume " + Math.round(volume * 100) + "%");
         VolumeLevel level = VolumeLevel.of(volume);
         btnMute.setIcon(level.iconPath());
         btnMute.setHint(level == VolumeLevel.MUTED ? UNMUTE_TIP : MUTE_TIP);

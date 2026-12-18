@@ -593,6 +593,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
+    public void revealPlayingTrack() {
+        playlistPanelController.revealPlaying();
+    }
+
+    @Override
     public NowPlayingModel nowPlaying() {
         return nowPlaying;
     }

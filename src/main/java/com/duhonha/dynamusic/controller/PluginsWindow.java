@@ -95,6 +95,17 @@ final class PluginsWindow {
         open.stage.toFront();
     }
 
+    static boolean hasJars(List<File> files) {
+        return !jars(files).isEmpty();
+    }
+
+    static void installDropped(Window owner, PluginManager manager, List<File> files) {
+        List<Path> jars = jars(files);
+        if (jars.isEmpty()) return;
+        show(owner, manager);
+        jars.forEach(open::install);
+    }
+
     private void refresh() {
         list.getChildren().clear();
         if (manager.infos().isEmpty()) list.getChildren().add(hint(EMPTY));

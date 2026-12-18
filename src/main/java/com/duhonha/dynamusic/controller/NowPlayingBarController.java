@@ -14,11 +14,14 @@ import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.model.RepeatMode;
 import com.duhonha.dynamusic.service.AppVersion;
 import com.duhonha.dynamusic.service.CoverArtLoader;
+import javafx.scene.Cursor;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
@@ -36,6 +39,8 @@ public final class NowPlayingBarController {
     private static final String HI_RES_STYLE = "now-playing-quality-hires";
     private static final String BIT_PERFECT_STYLE = "now-playing-output-bitperfect";
     private static final String COMPACT_STYLE = "compact";
+    private static final String OUTPUT_TIP =
+            "Shared: Windows mixes this app with others. Exclusive: bit-perfect, other apps are muted.";
 
     interface Host extends VolumeController.Host, TrackActionsMenu.Host, MiniPlayer.Host {
         boolean isShuffleOn();
@@ -47,6 +52,9 @@ public final class NowPlayingBarController {
         RepeatMode cycleRepeat(NowPlayingSource source);
 
         default void playbackProgress(Duration current, Duration total) {
+        }
+
+        default void revealPlayingTrack() {
         }
     }
 
@@ -92,6 +100,12 @@ public final class NowPlayingBarController {
         btnNext.setHint("Next track");
         btnMiniPlayer.setIcon(Icons.MINI_PLAYER);
         btnMiniPlayer.setHint("Mini player");
+        lblOutput.setTooltip(new Tooltip(OUTPUT_TIP));
+        lblTitle.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.PRIMARY && host.nowPlaying().get().source() == NowPlayingSource.PLAYLIST) {
+                host.revealPlayingTrack();
+            }
+        });
         showRepeat(RepeatMode.OFF);
     }
 
@@ -176,6 +190,7 @@ public final class NowPlayingBarController {
     private void render(NowPlaying current) {
         Optional<MoodNowPlaying> mood = MoodNowPlaying.of(current, host.session().getActiveScene().getName());
         lblTitle.setText(mood.map(MoodNowPlaying::title).orElse(current.title()));
+        lblTitle.setCursor(current.source() == NowPlayingSource.PLAYLIST ? Cursor.HAND : Cursor.DEFAULT);
         showText(lblDetail, mood.map(MoodNowPlaying::detail).orElse(current.detail()));
         showMoodStrip(mood.map(MoodNowPlaying::styleClass).orElse(""));
         showText(lblSource, current.badge());
@@ -211,16 +226,20 @@ public final class NowPlayingBarController {
 
     private void showQuality(File file) {
         Optional<AudioQuality> quality = file == null ? Optional.empty() : host.musicService().quality().peek(file);
-        showText(lblQuality, compact ? "" : quality.map(AudioQuality::label).orElse(""));
+        showText(lblQuality, hidesStreamInfo() ? "" : quality.map(AudioQuality::label).orElse(""));
         lblQuality.getStyleClass().remove(HI_RES_STYLE);
         if (quality.map(AudioQuality::isHiRes).orElse(false)) lblQuality.getStyleClass().add(HI_RES_STYLE);
     }
 
     private void showOutput() {
         OutputStatus output = host.musicService().activeOutput();
-        showText(lblOutput, compact ? "" : output.label());
+        showText(lblOutput, hidesStreamInfo() ? "" : output.label());
         lblOutput.getStyleClass().remove(BIT_PERFECT_STYLE);
         if (output.bitPerfect()) lblOutput.getStyleClass().add(BIT_PERFECT_STYLE);
+    }
+
+    private boolean hidesStreamInfo() {
+        return compact || host.nowPlaying().get().source() == NowPlayingSource.MOOD;
     }
 
     private void showText(Label label, String text) {
