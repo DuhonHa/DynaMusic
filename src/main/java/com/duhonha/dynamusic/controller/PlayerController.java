@@ -118,7 +118,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private final FileOpener fileOpener = new FileOpener(
             this::playNow, folder -> libraryPanelController.showFolder(folder),
             file -> libraryPanelController.reveal(file),
-            this::playFolders, files -> playlistPanelController.importPlaylists(files));
+            this::playFolders, files -> playlistPanelController.importPlaylists(files),
+            files -> sceneBarController.importScenes(files));
 
     private void playFolders(List<File> folders) {
         if (!modeShell.isListen()) modeTabPane.getSelectionModel().select(playlistsTab);
@@ -438,6 +439,10 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override public String windowMoodId() { return mainRoot.getId(); }
     @Override public Window window() { return mainRoot.getScene().getWindow(); }
     @Override public void openMusicFolder() { libraryPanelController.openFolder(); }
+    @Override public void importPlaylists() { playlistPanelController.importFromDialog(); }
+    @Override public void exportPlaylist() { playlistPanelController.exportToDialog(); }
+    @Override public void importScenes() { sceneBarController.importFromDialog(); }
+    @Override public void exportScene() { sceneBarController.exportActiveScene(); }
     @Override public void openAudioSettings() { audioSettingsController.open(); }
     @Override public PluginManager plugins() { return ambiance.plugins(); }
 

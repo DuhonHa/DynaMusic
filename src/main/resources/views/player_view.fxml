@@ -93,11 +93,13 @@
 
                     <Tab fx:id="pluginsTab" text="Plugins">
                         <content>
-                            <VBox fx:id="pluginsList" spacing="14">
-                                <padding>
-                                    <Insets top="12" right="8" bottom="8" left="8"/>
-                                </padding>
-                            </VBox>
+                            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="plugins-scroll">
+                                <VBox fx:id="pluginsList" spacing="14">
+                                    <padding>
+                                        <Insets top="12" right="8" bottom="8" left="8"/>
+                                    </padding>
+                                </VBox>
+                            </ScrollPane>
                         </content>
                     </Tab>
 

@@ -31,6 +31,30 @@ class PlaylistManagerTest {
     }
 
     @Test
+    void counterShowsTheCurrentTrackOutOfTheTotal() {
+        manager.startAt(1);
+
+        assertEquals("Track 2 of 3", manager.counterLabel());
+    }
+
+    @Test
+    void counterSaysNoTracksForAnEmptyPlaylist() {
+        manager.createPlaylist("empty");
+        manager.setActivePlaylist("empty");
+
+        assertEquals("No tracks", manager.counterLabel());
+    }
+
+    @Test
+    void counterShowsOnlyTheTotalOnceThePlayingTrackIsRemoved() {
+        manager.startAt(1);
+
+        manager.removeActive(1);
+
+        assertEquals("2 tracks", manager.counterLabel());
+    }
+
+    @Test
     void selectingTheAlreadyActivePlaylistKeepsTheCurrentPosition() {
         manager.startAt(1);
 

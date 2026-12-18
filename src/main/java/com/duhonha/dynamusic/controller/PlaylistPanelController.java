@@ -15,9 +15,7 @@ import com.duhonha.dynamusic.service.PlaylistManager;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -30,6 +28,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 import java.io.File;
@@ -73,7 +72,7 @@ public final class PlaylistPanelController {
     private static final String DEFAULT_PLAYLIST_NAME = "New playlist";
     private static final String NAME_REJECTED_MESSAGE = "Name already exists or is blank.";
     private static final String EXPORT_TEXT = "Export";
-    private static final String EXPORT_COPIED_TEXT = "Copied";
+    private static final String EXPORT_SAVED_TEXT = "Saved";
     private static final KeyCombination COPY = new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN);
 
     private final PauseTransition exportFeedback = new PauseTransition(Duration.seconds(1.5));
@@ -83,6 +82,8 @@ public final class PlaylistPanelController {
     @FXML private Label lblTrackCounter;
     @FXML private Button btnSaveQueue;
     @FXML private Button btnExportPlaylist;
+    @FXML private Button btnRenamePlaylist;
+    @FXML private Button btnDeletePlaylist;
     @FXML private StackPane trackArea;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -181,7 +182,7 @@ public final class PlaylistPanelController {
 
     private void refreshPlayingState() {
         lstPlaylistTracks.refresh();
-        lblTrackCounter.setText(playlistManager.positionLabel());
+        lblTrackCounter.setText(playlistManager.counterLabel());
         File previous = followedTrack;
         File playing = playingPlaylistTrack();
         followedTrack = playing;
@@ -230,20 +231,24 @@ public final class PlaylistPanelController {
             lstPlaylistTracks.getItems().setAll(activeRows());
             btnSaveQueue.setVisible(playlistManager.isTransientActive());
             btnSaveQueue.setManaged(playlistManager.isTransientActive());
+            boolean noSavedPlaylist = cmbPlaylist.getValue() == null || playlistManager.isTransientActive();
+            btnRenamePlaylist.setDisable(noSavedPlaylist);
+            btnExportPlaylist.setDisable(noSavedPlaylist);
+            btnDeletePlaylist.setDisable(noSavedPlaylist);
             requestTags();
             selectTrackRow(selected);
             lstPlaylistTracks.refresh();
 
-            lblTrackCounter.setText(playlistManager.positionLabel());
+            lblTrackCounter.setText(playlistManager.counterLabel());
         } finally {
             refreshing = false;
         }
     }
 
     Optional<String> promptNewName() {
-        Optional<String> created = NamePrompt.ask("New Playlist", "Name:", "").flatMap(name -> {
+        Optional<String> created = NamePrompt.ask(window(), "New playlist", "Name:", "").flatMap(name -> {
             if (playlistManager.createPlaylist(name) == null) {
-                new Alert(Alert.AlertType.WARNING, NAME_REJECTED_MESSAGE).showAndWait();
+                warn(NAME_REJECTED_MESSAGE);
                 return Optional.empty();
             }
             return Optional.of(name);
@@ -314,9 +319,9 @@ public final class PlaylistPanelController {
     private void onRenamePlaylist() {
         String current = cmbPlaylist.getValue();
         if (current == null) return;
-        NamePrompt.ask("Rename", "New name:", current).ifPresent(name -> {
+        NamePrompt.ask(window(), "Rename playlist", "New name:", current).ifPresent(name -> {
             if (!playlistManager.renamePlaylist(current, name)) {
-                new Alert(Alert.AlertType.WARNING, NAME_REJECTED_MESSAGE).showAndWait();
+                warn(NAME_REJECTED_MESSAGE);
                 return;
             }
             refresh();
@@ -333,10 +338,9 @@ public final class PlaylistPanelController {
             .findFirst()
             .map(p -> p.getPaths().isEmpty())
             .orElse(true);
-        if (!isEmpty) {
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Delete playlist \"" + name + "\" and all its tracks?");
-            if (confirm.showAndWait().filter(b -> b == ButtonType.OK).isEmpty()) return;
+        if (!isEmpty && !ThemedDialog.confirm(window(), "Delete playlist",
+                "Delete the playlist \"" + name + "\"? Your music files are not touched.", "Delete", "Cancel")) {
+            return;
         }
         playlistManager.deletePlaylist(name);
         refresh();
@@ -419,7 +423,8 @@ public final class PlaylistPanelController {
     }
 
     private void showNoAudioFilesMessage() {
-        new Alert(Alert.AlertType.INFORMATION, "No audio files (" + AudioFormat.displayList() + ") found in that folder.").showAndWait();
+        ThemedDialog.inform(window(), "No audio files", "No audio files found there.",
+                "DynaMusic plays " + AudioFormat.displayList() + ".");
     }
 
     private static String playlistNameFor(File folder) {
@@ -489,8 +494,7 @@ public final class PlaylistPanelController {
         CompletableFuture.supplyAsync(() -> PlaylistImport.readAll(playlists, root), ioExecutor)
                 .whenComplete((results, error) -> Platform.runLater(() -> {
                     if (error != null) {
-                        new Alert(Alert.AlertType.WARNING, "Could not read the playlist: " + error.getMessage())
-                                .showAndWait();
+                        warn("Couldn't read the playlist: " + error.getMessage());
                         return;
                     }
                     confirmImport(results);
@@ -523,13 +527,13 @@ public final class PlaylistPanelController {
                     candidate -> playlistManager.findByName(candidate).isPresent()
                             || names.stream().anyMatch(candidate::equalsIgnoreCase)));
         }
-        Alert confirm = new Alert(readable.isEmpty() ? Alert.AlertType.WARNING : Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Import playlists");
-        confirm.setHeaderText(ImportSummary.header(readable.size()));
-        confirm.setContentText(ImportSummary.body(results, names));
-        confirm.setResizable(true);
-        Optional<ButtonType> answer = confirm.showAndWait();
-        if (readable.isEmpty() || answer.filter(b -> b == ButtonType.OK).isEmpty()) return;
+        String heading = ImportSummary.header(readable.size());
+        String body = ImportSummary.body(results, names);
+        if (readable.isEmpty()) {
+            ThemedDialog.inform(window(), PlaylistFiles.IMPORT_TITLE, heading, body);
+            return;
+        }
+        if (!ThemedDialog.ask(window(), PlaylistFiles.IMPORT_TITLE, heading, body, "Import", "Cancel")) return;
         String first = null;
         for (int i = 0; i < readable.size(); i++) {
             if (playlistManager.createPlaylist(names.get(i)) == null) continue;
@@ -560,12 +564,47 @@ public final class PlaylistPanelController {
     }
 
     @FXML
+    private void onImportPlaylists() {
+        importFromDialog();
+    }
+
+    void importFromDialog() {
+        List<File> files = PlaylistFiles.chooseToImport(window(), host.session());
+        if (files.isEmpty()) return;
+        host.saveSession();
+        importPlaylists(files);
+    }
+
+    @FXML
     private void onExportPlaylist() {
-        if (copyExportToClipboard()) {
-            btnExportPlaylist.setText(EXPORT_COPIED_TEXT);
+        exportToDialog();
+    }
+
+    void exportToDialog() {
+        String name = cmbPlaylist.getValue();
+        if (name == null || playlistManager.isTransientActive()) return;
+        playlistManager.findByName(name).ifPresent(playlist -> {
+            Optional<File> target = PlaylistFiles.chooseExportTarget(window(), host.session(), playlist.getName());
+            if (target.isEmpty()) return;
+            host.saveSession();
+            try {
+                M3uPlaylist.write(target.get().toPath(), playlist.getItems());
+            } catch (IOException e) {
+                warn("Could not export the playlist: " + e.getMessage());
+                return;
+            }
+            btnExportPlaylist.setText(EXPORT_SAVED_TEXT);
             exportFeedback.setOnFinished(e -> btnExportPlaylist.setText(EXPORT_TEXT));
             exportFeedback.playFromStart();
-        }
+        });
+    }
+
+    private Window window() {
+        return lstPlaylistTracks.getScene() == null ? null : lstPlaylistTracks.getScene().getWindow();
+    }
+
+    private void warn(String message) {
+        ThemedDialog.inform(window(), "DynaMusic", message, null);
     }
 
     private boolean copyExportToClipboard() {
@@ -586,7 +625,7 @@ public final class PlaylistPanelController {
                 return Optional.of(PlaylistExport.write(playlist.getName(), playlist.getItems()));
             } catch (IOException e) {
                 String message = "Could not export the playlist: " + e.getMessage();
-                Platform.runLater(() -> new Alert(Alert.AlertType.WARNING, message).showAndWait());
+                Platform.runLater(() -> warn(message));
                 return Optional.empty();
             }
         });
