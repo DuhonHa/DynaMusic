@@ -7,7 +7,7 @@ final class MoodShortcuts {
     private MoodShortcuts() {
     }
 
-    static boolean enabled(AppMode appMode, Object selectedTab, Object moodsTab) {
-        return appMode == AppMode.SESSION && moodsTab != null && selectedTab == moodsTab;
+    static boolean enabled(AppMode appMode) {
+        return appMode == AppMode.SESSION;
     }
 }

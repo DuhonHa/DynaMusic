@@ -30,9 +30,10 @@
                 <Tooltip text="Save this playlist as an .m3u8 file. You can also drag this button to a folder"/>
             </tooltip>
         </Button>
-        <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary">
+        <Region minWidth="14" prefWidth="14"/>
+        <Button fx:id="btnDeletePlaylist" text="Delete" minWidth="-Infinity" onAction="#onDeletePlaylist" styleClass="btn-secondary, btn-danger">
             <tooltip>
-                <Tooltip text="Delete this playlist. The music files are not touched"/>
+                <Tooltip text="Delete this playlist. The music files stay on disk"/>
             </tooltip>
         </Button>
     </HBox>
@@ -42,9 +43,9 @@
     </StackPane>
 
     <HBox spacing="8" alignment="CENTER_LEFT">
-        <Button fx:id="btnAddToPlaylist" text="Add selected" minWidth="-Infinity" onAction="#onAddToPlaylist" styleClass="btn-secondary">
+        <Button fx:id="btnAddToPlaylist" text="Add selected" disable="true" minWidth="-Infinity" onAction="#onAddToPlaylist" styleClass="btn-secondary">
             <tooltip>
-                <Tooltip text="Add the file or folder selected in the library"/>
+                <Tooltip text="Add the track or folder selected in the library"/>
             </tooltip>
         </Button>
         <Button fx:id="btnSaveQueue" text="Save as playlist" minWidth="-Infinity" onAction="#onSaveQueue" styleClass="btn-secondary" visible="false" managed="false">

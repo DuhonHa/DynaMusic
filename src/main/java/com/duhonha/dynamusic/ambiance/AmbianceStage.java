@@ -17,12 +17,14 @@ import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.effect.ColorAdjust;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
@@ -34,6 +36,7 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Transform;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -49,6 +52,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -100,6 +104,7 @@ public class AmbianceStage {
     private final AuraRenderer auraRenderer = new AuraRenderer(this::applyBackgroundPulse);
     private final Map<AuraSlot, AuraConfig> auras = new EnumMap<>(AuraSlot.class);
     private AuraSlot activeSlot = AuraSlot.NORMAL;
+    private DropHint dropHint;
     private final ColorAdjust pulseAdjust = new ColorAdjust();
 
     private boolean    userBackgroundActive = false;
@@ -138,6 +143,12 @@ public class AmbianceStage {
     private boolean visible = true;
     private Consumer<Boolean> onVisibilityChanged = null;
 
+    private final AmbianceKeys keys = new AmbianceKeys();
+    private CursorAutoHide cursorHider;
+    private boolean fullscreenWanted = false;
+    private boolean fullscreenSyncPaused = false;
+    private Consumer<Boolean> onFullscreenChanged = null;
+
     // Executor de inicialización de media: mueve new Media(uri) fuera del hilo FX
     private final ExecutorService mediaInit = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "media-init");
@@ -150,6 +161,8 @@ public class AmbianceStage {
 
     public AmbianceStage() {
         stage = new Stage();
+        keys.setOnToggleFullscreen(() -> setFullscreen(!fullscreenWanted));
+        keys.setOnExitFullscreen(() -> setFullscreen(false));
         buildScene();
     }
 
@@ -163,6 +176,8 @@ public class AmbianceStage {
     private void buildScene() {
         root          = new StackPane();
         scene         = new Scene(root);
+        Stage owner = stage;
+        stage.fullScreenProperty().addListener((obs, was, now) -> syncFullscreen(owner, now));
         auraCanvas    = new Canvas();
 
         outgoingLayer = null;
@@ -208,20 +223,34 @@ public class AmbianceStage {
             if (DEBUG_MODE && event.getCode() == javafx.scene.input.KeyCode.F3) {
                 auraRenderer.setDebug(!auraRenderer.isDebug());
                 event.consume();
+            } else if (keys.pressed(event.getCode())) {
+                event.consume();
             }
         });
+        scene.setOnKeyReleased(event -> keys.released(event.getCode()));
+        stage.focusedProperty().addListener((obs, was, now) -> keys.reset());
+        stage.setFullScreenExitHint("");
+        stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
+        if (cursorHider != null) cursorHider.stop();
+        cursorHider = new CursorAutoHide(scene);
 
+        dropHint = new DropHint(root);
         scene.setOnDragOver(event -> {
+            boolean accepted = false;
             if (event.getDragboard().hasFiles()) {
                 List<File> files = event.getDragboard().getFiles();
                 if (!files.isEmpty() && isAcceptedBgExt(ext(files.get(0).getName()))) {
                     event.acceptTransferModes(TransferMode.COPY);
+                    accepted = true;
                 }
             }
+            if (accepted) dropHint.show(activeSlot); else dropHint.hide();
             event.consume();
         });
+        scene.setOnDragExited(event -> dropHint.hide());
 
         scene.setOnDragDropped(event -> {
+            dropHint.hide();
             boolean success = false;
             if (event.getDragboard().hasFiles()) {
                 List<File> files = event.getDragboard().getFiles();
@@ -301,7 +330,7 @@ public class AmbianceStage {
         stage.initStyle(style);
         positionStage(target, wantsUndecorated);
         stage.setAlwaysOnTop(wantsUndecorated);
-        stage.setFullScreen(false);
+        stage.setFullScreen(fullscreenWanted);
         currentStyle = style;
 
         stage.show();
@@ -331,7 +360,9 @@ public class AmbianceStage {
         auraRenderer.stop();
         settleTransition();
         if (currentPlayer != null) pauseVideo(currentPlayer);
+        fullscreenSyncPaused = true;
         stage.hide();
+        fullscreenSyncPaused = false;
         notifyVisibility();
     }
 
@@ -358,6 +389,67 @@ public class AmbianceStage {
 
     public WritableImage snapshot() {
         return root.snapshot(null, null);
+    }
+
+    public WritableImage snapshot(double targetWidth) {
+        double width = root.getWidth();
+        double height = root.getHeight();
+        if (width <= 0 || height <= 0) return null;
+        double factor = targetWidth / width;
+        SnapshotParameters params = new SnapshotParameters();
+        params.setTransform(Transform.scale(factor, factor));
+        WritableImage out = new WritableImage(
+                (int) Math.max(1, Math.round(width * factor)),
+                (int) Math.max(1, Math.round(height * factor)));
+        return root.snapshot(params, out);
+    }
+
+    public void setFullscreen(boolean on) {
+        fullscreenWanted = on;
+        stage.setFullScreen(on);
+        if (!on) restoreWindowBounds();
+        if (onFullscreenChanged != null) onFullscreenChanged.accept(on);
+    }
+
+    private void syncFullscreen(Stage owner, boolean now) {
+        if (owner != stage || fullscreenSyncPaused || !owner.isShowing() || now == fullscreenWanted) return;
+        fullscreenWanted = now;
+        if (!now) restoreWindowBounds();
+        if (onFullscreenChanged != null) onFullscreenChanged.accept(now);
+    }
+
+    private void restoreWindowBounds() {
+        Platform.runLater(() -> {
+            if (stage.isFullScreen() || currentStyle == null) return;
+            positionStage(resolveScreen(pendingScreenIndex), currentStyle == StageStyle.UNDECORATED);
+        });
+    }
+
+    public boolean isFullscreen() {
+        return fullscreenWanted;
+    }
+
+    public void setOnFullscreenChanged(Consumer<Boolean> callback) {
+        this.onFullscreenChanged = callback;
+    }
+
+    public void setOnMoodKey(IntConsumer handler) {
+        keys.setOnMood(handler);
+    }
+
+    public void setOnTogglePlayback(Runnable handler) {
+        keys.setOnTogglePlayback(handler);
+    }
+
+    public int screenNumber() {
+        Screen screen = stage.isShowing() ? currentScreen() : resolveScreen(pendingScreenIndex);
+        return Screen.getScreens().indexOf(screen) + 1;
+    }
+
+    private Screen currentScreen() {
+        List<Screen> hit = Screen.getScreensForRectangle(
+                stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight());
+        return hit.isEmpty() ? resolveScreen(pendingScreenIndex) : hit.get(0);
     }
 
     public void setOnVisibilityChanged(Consumer<Boolean> callback) {
@@ -388,13 +480,23 @@ public class AmbianceStage {
         StageStyle wantedStyle = wantsUndecorated ? StageStyle.UNDECORATED : StageStyle.DECORATED;
 
         if (wantedStyle == currentStyle) {
-            // Mismo estilo — solo reposicionar
-            positionStage(target, wantsUndecorated);
-            stage.setAlwaysOnTop(wantsUndecorated);
+            moveStage(target, wantsUndecorated);
         } else {
             // Cruce de frontera — reconstruir el Stage
             rebuildStage(wantedStyle, target);
         }
+    }
+
+    private void moveStage(Screen target, boolean undecorated) {
+        boolean wasFullscreen = stage.isFullScreen();
+        fullscreenSyncPaused = wasFullscreen;
+        if (wasFullscreen) stage.setFullScreen(false);
+        positionStage(target, undecorated);
+        stage.setAlwaysOnTop(undecorated);
+        if (wasFullscreen) Platform.runLater(() -> {
+            stage.setFullScreen(fullscreenWanted);
+            fullscreenSyncPaused = false;
+        });
     }
 
     // --- Reconstrucción del Stage (cruce DECORATED↔UNDECORATED) ---
@@ -422,7 +524,9 @@ public class AmbianceStage {
 
         // 3. Cerrar el stage viejo
         stage.setOnCloseRequest(null);
+        fullscreenSyncPaused = true;
         stage.close();
+        fullscreenSyncPaused = false;
         stage.setScene(null);
 
         // 4. Crear un stage nuevo
@@ -435,7 +539,7 @@ public class AmbianceStage {
         boolean undecorated = (newStyle == StageStyle.UNDECORATED);
         positionStage(target, undecorated);
         stage.setAlwaysOnTop(undecorated);
-        stage.setFullScreen(false);
+        stage.setFullScreen(fullscreenWanted);
         currentStyle = newStyle;
 
         // 7. Re-aplicar estado visual

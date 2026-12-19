@@ -5,6 +5,7 @@
 <?import javafx.scene.media.MediaView?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
+<?import com.duhonha.dynamusic.component.IconButton?>
 <?import com.duhonha.dynamusic.component.SeekBar?>
 
 <VBox xmlns:fx="http://javafx.com/fxml/1"
@@ -34,32 +35,39 @@
                     <fx:include fx:id="mainMenu" source="menu_bar.fxml"/>
                 </HBox>
             </leading>
-            <trailing>
+            <center>
                 <fx:include fx:id="modeSwitch" source="mode_switch.fxml"/>
-            </trailing>
+            </center>
         </HeaderBar>
 
         <fx:include fx:id="updateBar" source="update_bar.fxml"/>
 
-        <HBox fx:id="topBar" spacing="8" alignment="CENTER_LEFT" styleClass="scene-bar">
+        <HBox fx:id="topBar" spacing="8" alignment="CENTER_LEFT" styleClass="scene-bar, session-only">
             <padding>
                 <Insets top="8" right="12" bottom="8" left="12"/>
             </padding>
             <fx:include fx:id="sceneBar" source="scene_bar.fxml"/>
-            <ToggleButton fx:id="btnToggleLibrary" text="Library" onAction="#onToggleLibrary" selected="true" minWidth="-Infinity"
-                          styleClass="btn-toggle"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Hyperlink text="☕ Support the project" onAction="#onOpenCafecito" styleClass="link-support"/>
-            <fx:include fx:id="ambianceToolbar" source="ambiance_toolbar.fxml"/>
         </HBox>
 
-        <SplitPane fx:id="mainSplit" VBox.vgrow="ALWAYS" dividerPositions="0.3" styleClass="main-split">
+        <HBox spacing="0" VBox.vgrow="ALWAYS">
+        <VBox fx:id="libraryRail" styleClass="library-rail" alignment="TOP_CENTER" visible="false" managed="false"
+              minWidth="34" prefWidth="34" maxWidth="34">
+            <padding>
+                <Insets top="10" right="0" bottom="10" left="0"/>
+            </padding>
+            <IconButton fx:id="btnExpandLibrary" onAction="#onToggleLibrary"/>
+        </VBox>
+        <SplitPane fx:id="mainSplit" HBox.hgrow="ALWAYS" dividerPositions="0.3" styleClass="main-split">
 
-            <!-- Column 1: Library -->
             <VBox fx:id="leftPanel" spacing="10">
                 <padding>
                     <Insets top="10" right="8" bottom="10" left="10"/>
                 </padding>
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Library" styleClass="lbl-panel-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <IconButton fx:id="btnCollapseLibrary" onAction="#onToggleLibrary"/>
+                </HBox>
                 <fx:include fx:id="libraryPanel" source="library_panel.fxml"/>
 
                 <fx:include fx:id="youTubeBar" source="youtube_bar.fxml"/>
@@ -70,16 +78,19 @@
                     <Insets top="10" right="10" bottom="10" left="10"/>
                 </padding>
 
-                <!-- T-10: TabPane que agrupa los modos Moods y Playlists -->
-                <TabPane fx:id="modeTabPane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
+                <fx:include fx:id="ambianceToolbar" source="ambiance_toolbar.fxml"/>
+                <VBox styleClass="session-only" VBox.vgrow="ALWAYS" minHeight="200">
+                    <fx:include fx:id="moodPanel" source="mood_panel.fxml" VBox.vgrow="ALWAYS"/>
+                </VBox>
+                <TabPane fx:id="modeTabPane" VBox.vgrow="SOMETIMES" minHeight="160" prefHeight="260"
+                         tabClosingPolicy="UNAVAILABLE">
 
-                    <Tab fx:id="moodsTab" text="Moods" styleClass="session-only">
+                    <Tab fx:id="auraTab" text="Aura" styleClass="session-only">
                         <content>
-                            <fx:include fx:id="moodPanel" source="mood_panel.fxml"/>
+                            <fx:include fx:id="liveAura" source="live_aura.fxml"/>
                         </content>
                     </Tab>
 
-                    <!-- T-11: Tab Playlists: panel de gestión de playlists -->
                     <Tab fx:id="playlistsTab" text="Playlists">
                         <content>
                             <VBox spacing="14">
@@ -105,10 +116,9 @@
 
                 </TabPane>
 
-                <fx:include fx:id="liveAura" source="live_aura.fxml"/>
-
             </VBox>
         </SplitPane>
+        </HBox>
 
         <fx:include fx:id="nowPlayingBar" source="now_playing_bar.fxml"/>
     </VBox>

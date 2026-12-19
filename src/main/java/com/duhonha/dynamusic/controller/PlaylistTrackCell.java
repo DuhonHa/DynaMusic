@@ -15,6 +15,8 @@ import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.io.File;
@@ -44,6 +46,7 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
     private final Label marker = new Label();
     private final Label title = new Label();
     private final Label album = new Label();
+    private final Label length = new Label();
     private final HBox row = new HBox(8);
     private final Label section = new Label();
     private final VBox content = new VBox(6, section, row);
@@ -81,6 +84,9 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
         album.setText(item.album());
         album.setVisible(item.hasAlbum());
         album.setManaged(item.hasAlbum());
+        length.setText(item.lengthText());
+        length.setVisible(item.hasLength());
+        length.setManaged(item.hasLength());
         section.setText(item.section());
         section.setVisible(item.startsSection());
         section.setManaged(item.startsSection());
@@ -94,10 +100,14 @@ final class PlaylistTrackCell extends ListCell<PlaylistRow> {
         marker.setMinWidth(MARKER_WIDTH);
         title.getStyleClass().add("playlist-row-title");
         album.getStyleClass().add("playlist-row-album");
+        length.getStyleClass().add("playlist-row-duration");
         section.getStyleClass().add("playlist-row-section");
         VBox text = new VBox(1, title, album);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.getChildren().addAll(marker, text);
+        text.setMinWidth(0);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        length.setMinWidth(Region.USE_PREF_SIZE);
+        row.getChildren().addAll(marker, text, length);
     }
 
     static void acceptFileDropsOnList(ListView<PlaylistRow> list, Host host) {

@@ -16,6 +16,10 @@ public interface SceneHost {
 
     boolean deleteActiveScene();
 
+    void duplicateActiveScene(String name);
+
+    void exportScene();
+
     void onAuraEdited(AuraSlot slot);
 
     void assignTrack(TrackType type, File file);

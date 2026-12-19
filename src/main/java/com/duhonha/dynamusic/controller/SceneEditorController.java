@@ -1,42 +1,58 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.model.AuraSlot;
 import com.duhonha.dynamusic.model.BackgroundTarget;
 import com.duhonha.dynamusic.model.Scene;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public class SceneEditorController {
+
+    private static final KeyCodeCombination PASTE = new KeyCodeCombination(KeyCode.V, KeyCombination.SHORTCUT_DOWN);
 
     @FXML private VBox editorRoot;
     @FXML private TextField txtSceneName;
     @FXML private Button btnDeleteScene;
-    @FXML private TabPane tabPane;
-    @FXML private Tab tabBackground;
+    @FXML private VBox listHolder;
+    @FXML private ScrollPane detailScroll;
+    @FXML private VBox sceneBackgroundPane;
+    @FXML private HBox footerHolder;
     @FXML private BackgroundEditorController backgroundEditorController;
 
     private SceneHost host;
     private Stage stage;
-    private final List<MoodTabContent> moodTabs = new ArrayList<>();
+    private SlotListPane slotList;
+    private EditorFooter footer;
+    private EditorEntry current = EditorEntry.PAUSED;
+    private boolean restoring = false;
+    private final Map<EditorEntry, MoodTabContent> contents = new EnumMap<>(EditorEntry.class);
+    private final Map<EditorEntry, SlotSnapshot> baselines = new EnumMap<>(EditorEntry.class);
     private final List<BackgroundEditorController> backgroundEditors = new ArrayList<>();
-    private boolean revertingTab = false;
+    private final SceneUndo undo = new SceneUndo();
 
     static SceneEditorController create(Window owner, SceneHost host) {
         try {
@@ -53,38 +69,36 @@ public class SceneEditorController {
 
     private void init(Parent root, Window owner, SceneHost host) {
         this.host = host;
+        SceneHost aware = new ChangeAwareHost(host, this::detectChanges);
 
-        int index = 0;
-        for (AuraSlot slot : new AuraSlot[]{AuraSlot.PAUSED, AuraSlot.NORMAL, AuraSlot.RAGED,
-                AuraSlot.ADVANTAGE, AuraSlot.ON_DEMAND}) {
-            MoodTabContent content = new MoodTabContent(slot, host);
-            moodTabs.add(content);
-            backgroundEditors.add(content.backgroundEditor());
-            ScrollPane scroll = new ScrollPane(content);
-            scroll.setFitToWidth(true);
-            scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-            scroll.getStyleClass().add("editor-scroll");
-            Tab tab = new Tab(tabTitle(slot), scroll);
-            tab.setClosable(false);
-            tab.setUserData(content.backgroundEditor());
-            tabPane.getTabs().add(index++, tab);
+        for (EditorEntry entry : EditorEntry.values()) {
+            if (entry.slot() == null) continue;
+            MoodTabContent content = new MoodTabContent(entry.slot(), host, aware, this::detectChanges);
+            contents.put(entry, content);
+            if (content.backgroundEditor() != null) backgroundEditors.add(content.backgroundEditor());
         }
-        tabBackground.setUserData(backgroundEditorController);
+        sceneBackgroundPane.getChildren().stream()
+                .filter(Parent.class::isInstance)
+                .forEach(n -> SlotBackgroundSection.stripTitle((Parent) n));
+        backgroundEditorController.init(aware, BackgroundTarget.SCENE_DEFAULT);
         backgroundEditors.add(backgroundEditorController);
-        tabPane.getSelectionModel().select(0);
-        tabPane.getSelectionModel().selectedItemProperty().addListener((o, previous, current) -> onTabChanged(previous));
+
+        slotList = new SlotListPane(this::summary, this::pick);
+        listHolder.getChildren().add(slotList);
+        footer = new EditorFooter(this::undoLast);
+        footerHolder.getChildren().add(footer);
+        showEntry(EditorEntry.PAUSED);
 
         txtSceneName.setOnAction(e -> commitName());
         txtSceneName.focusedProperty().addListener((o, had, has) -> {
             if (had && !has) commitName();
         });
 
-        backgroundEditorController.init(host, BackgroundTarget.SCENE_DEFAULT);
-
-        javafx.scene.Scene scene = new javafx.scene.Scene(root, 620, 700);
+        javafx.scene.Scene scene = new javafx.scene.Scene(root, 820, 660);
         scene.setFill(Color.web("#1e1e24"));
         var css = SceneEditorController.class.getResource("/styles/dark-theme.css");
         if (css != null) scene.getStylesheets().add(css.toExternalForm());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
 
         stage = new Stage();
         if (owner != null) {
@@ -92,7 +106,7 @@ public class SceneEditorController {
             if (owner instanceof Stage s) stage.getIcons().setAll(s.getIcons());
         }
         stage.setScene(scene);
-        stage.setMinWidth(520);
+        stage.setMinWidth(700);
         stage.setMinHeight(520);
         stage.setOnCloseRequest(e -> {
             if (!confirmDiscardAll()) e.consume();
@@ -108,7 +122,7 @@ public class SceneEditorController {
         }
         refresh();
         stage.show();
-        tabPane.requestFocus();
+        listHolder.requestFocus();
     }
 
     void dispose() {
@@ -126,37 +140,136 @@ public class SceneEditorController {
         stage.setTitle("Edit scene - " + scene.getName());
         txtSceneName.setText(scene.getName());
         btnDeleteScene.setDisable(host.session().getScenes().size() <= 1);
-        for (MoodTabContent tab : moodTabs) tab.refresh(scene);
-        backgroundEditors.forEach(BackgroundEditorController::refresh);
+        contents.values().forEach(c -> c.showAll(scene));
+        backgroundEditorController.refresh();
+        captureBaselines(scene);
+        undo.clear();
+        footer.hideNow();
+        slotList.refreshSummaries();
     }
 
     void refreshAuras() {
         Scene scene = host.session().getActiveScene();
-        for (MoodTabContent tab : moodTabs) tab.refresh(scene);
+        contents.values().forEach(c -> c.refresh(scene));
+        detectChanges();
+        slotList.refreshSummaries();
     }
 
     void refreshTracks() {
         Scene scene = host.session().getActiveScene();
-        for (MoodTabContent tab : moodTabs) tab.refreshTrack(scene);
+        contents.values().forEach(c -> c.refreshTrack(scene));
+        detectChanges();
+        slotList.refreshSummaries();
     }
 
     void refreshBackground() {
-        backgroundEditors.forEach(BackgroundEditorController::refreshLabel);
+        Scene scene = host.session().getActiveScene();
+        contents.values().forEach(c -> c.refreshBackground(scene));
+        backgroundEditorController.refreshLabel();
+        detectChanges();
+        slotList.refreshSummaries();
     }
 
-    private void onTabChanged(Tab previous) {
-        if (revertingTab) return;
-        BackgroundEditorController leaving = (BackgroundEditorController) previous.getUserData();
-        if (leaving.hasUnappliedChanges() && !confirmDiscard(leaving)) {
-            revertingTab = true;
-            try {
-                tabPane.getSelectionModel().select(previous);
-            } finally {
-                revertingTab = false;
-            }
-            return;
+    private String summary(EditorEntry entry) {
+        return SlotSummary.of(host.session().getActiveScene(), entry);
+    }
+
+    private void captureBaselines(Scene scene) {
+        for (EditorEntry entry : EditorEntry.values()) {
+            baselines.put(entry, SlotSnapshot.of(scene, entry.slot()));
         }
-        leaving.discardChanges();
+    }
+
+    private void detectChanges() {
+        if (restoring || host == null || footer == null) return;
+        Scene scene = host.session().getActiveScene();
+        boolean changed = false;
+        List<SlotSnapshot> previous = new ArrayList<>();
+        for (EditorEntry entry : EditorEntry.values()) {
+            SlotSnapshot now = SlotSnapshot.of(scene, entry.slot());
+            SlotSnapshot before = baselines.get(entry);
+            if (before != null && before.sameAs(now)) continue;
+            if (before != null) previous.add(before);
+            baselines.put(entry, now);
+            changed = true;
+        }
+        undo.record(previous, System.currentTimeMillis());
+        if (!changed) return;
+        slotList.refreshSummaries();
+        footer.flash();
+    }
+
+    private void undoLast() {
+        undo.take().ifPresent(this::restore);
+    }
+
+    private void restore(List<SlotSnapshot> snapshots) {
+        Scene scene = host.session().getActiveScene();
+        restoring = true;
+        try {
+            for (SlotSnapshot snapshot : snapshots) restoreOne(scene, snapshot);
+        } finally {
+            restoring = false;
+        }
+        contents.values().forEach(c -> c.refresh(scene));
+        contents.values().forEach(c -> c.refreshBackground(scene));
+        backgroundEditorController.refreshLabel();
+        slotList.refreshSummaries();
+    }
+
+    private void restoreOne(Scene scene, SlotSnapshot snapshot) {
+        boolean track = snapshot.trackDiffers(scene);
+        boolean aura = snapshot.auraDiffers(scene);
+        snapshot.applyModelTo(scene);
+        if (aura) host.onAuraEdited(snapshot.slot());
+        host.saveSession();
+        host.applyBackground();
+        if (track) restoreTrack(snapshot);
+        baselines.put(entryOf(snapshot.slot()), snapshot);
+    }
+
+    private void restoreTrack(SlotSnapshot snapshot) {
+        TrackType type = TrackType.valueOf(snapshot.slot().name());
+        if (snapshot.trackPath() == null) {
+            host.clearTrack(type);
+        } else {
+            host.assignTrack(type, new File(snapshot.trackPath()));
+        }
+    }
+
+    private static EditorEntry entryOf(AuraSlot slot) {
+        for (EditorEntry entry : EditorEntry.values()) {
+            if (entry.slot() == slot) return entry;
+        }
+        return EditorEntry.SCENE_BACKGROUND;
+    }
+
+    private BackgroundEditorController editorOf(EditorEntry entry) {
+        if (entry == EditorEntry.SCENE_BACKGROUND) return backgroundEditorController;
+        return contents.get(entry).backgroundEditor();
+    }
+
+    private void pick(EditorEntry entry) {
+        if (entry == current) return;
+        BackgroundEditorController leaving = editorOf(current);
+        if (leaving != null) {
+            if (leaving.hasUnappliedChanges() && !confirmDiscard(leaving)) return;
+            leaving.discardChanges();
+        }
+        showEntry(entry);
+    }
+
+    private void showEntry(EditorEntry entry) {
+        current = entry;
+        slotList.select(entry);
+        detailScroll.setContent(entry == EditorEntry.SCENE_BACKGROUND ? sceneBackgroundPane : contents.get(entry));
+    }
+
+    private void onKey(KeyEvent event) {
+        if (!PASTE.match(event) || stage.getScene().getFocusOwner() instanceof TextInputControl) return;
+        MoodTabContent content = contents.get(current);
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        if (content != null && clipboard.hasFiles() && content.pasteFiles(clipboard.getFiles())) event.consume();
     }
 
     private boolean confirmDiscardAll() {
@@ -189,24 +302,25 @@ public class SceneEditorController {
     }
 
     @FXML
-    private void onDeleteScene() {
+    private void onDuplicateScene() {
+        if (!confirmDiscardAll()) return;
         Scene scene = host.session().getActiveScene();
-        if (host.session().getScenes().size() <= 1) return;
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Delete scene \"" + scene.getName() + "\"? This cannot be undone.");
-        confirm.initOwner(stage);
-        confirm.setHeaderText(null);
-        if (confirm.showAndWait().filter(b -> b == ButtonType.OK).isEmpty()) return;
-        host.deleteActiveScene();
+        NamePrompt.ask(stage, "Duplicate scene", "Name:", scene.getName() + " copy")
+                .ifPresent(host::duplicateActiveScene);
     }
 
-    private static String tabTitle(AuraSlot slot) {
-        return switch (slot) {
-            case PAUSED    -> "Paused";
-            case NORMAL    -> "Normal";
-            case RAGED     -> "Raged";
-            case ADVANTAGE -> "Advantage";
-            case ON_DEMAND -> "On demand";
-        };
+    @FXML
+    private void onExportScene() {
+        host.exportScene();
+    }
+
+    @FXML
+    private void onDeleteScene() {
+        Scene scene = host.session().getActiveScene();
+        if (host.session().getScenes().size() <= 1 || !confirmDiscardAll()) return;
+        boolean confirmed = ThemedDialog.ask(stage, "Delete scene",
+                "Delete scene \"" + scene.getName() + "\"?", "This cannot be undone.",
+                "Delete scene", "Cancel");
+        if (confirmed) host.deleteActiveScene();
     }
 }

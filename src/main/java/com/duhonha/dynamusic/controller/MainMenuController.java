@@ -34,6 +34,8 @@ public final class MainMenuController {
         SessionConfig session();
 
         void saveSession();
+
+        void openSupportPage();
     }
 
     @FXML private Menu pluginsMenu;
@@ -110,5 +112,20 @@ public final class MainMenuController {
     @FXML
     private void onAudioSettings() {
         host.openAudioSettings();
+    }
+
+    @FXML
+    private void onShortcuts() {
+        ShortcutsDialog.show(host.window());
+    }
+
+    @FXML
+    private void onWhatsNew() {
+        WhatsNewDialog.showCurrent(host.window());
+    }
+
+    @FXML
+    private void onSupport() {
+        host.openSupportPage();
     }
 }

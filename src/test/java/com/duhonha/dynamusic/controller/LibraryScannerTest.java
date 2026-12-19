@@ -50,6 +50,17 @@ class LibraryScannerTest {
     }
 
     @Test
+    void filterAlsoMatchesKnownTitles() throws IOException {
+        Files.createFile(dir.resolve("01.mp3"));
+        Files.createFile(dir.resolve("02.mp3"));
+
+        TreeItem<File> root = new LibraryScanner(new LibraryFilter("thunder"), () -> false,
+                file -> file.getName().equals("02.mp3") ? "Thunder Road" : "").scan(dir.toFile());
+
+        assertEquals(List.of("02.mp3"), leafNames(root));
+    }
+
+    @Test
     void filterKeepsOnlyMatchingNames() throws IOException {
         Files.createFile(dir.resolve("rain.mp3"));
         Files.createFile(dir.resolve("sun.mp3"));

@@ -9,11 +9,18 @@ import com.duhonha.dynamusic.model.Scene;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.DragEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.TransferMode;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
@@ -35,6 +42,7 @@ import java.util.concurrent.Executors;
 
 public class BackgroundEditorController {
 
+    @FXML private VBox editorRoot;
     @FXML private Label lblBackgroundFile;
     @FXML private Label lblBackgroundType;
     @FXML private Button btnSetBackground;
@@ -61,6 +69,8 @@ public class BackgroundEditorController {
     @FXML private Label           lblBgBoomerangHint;
     @FXML private Button          btnApplyBackground;
     @FXML private Button          btnCancelBackground;
+
+    private static final double MIN_SEGMENT_MS = 500;
 
     private SceneHost host;
     private boolean refreshingUI = false;
@@ -89,6 +99,7 @@ public class BackgroundEditorController {
     private final Rectangle bgMarkRange = new Rectangle();
     private final Rectangle bgMarkTickA = new Rectangle();
     private final Rectangle bgMarkTickB = new Rectangle();
+    private Rectangle draggedMark;
 
     @FXML
     public void initialize() {
@@ -122,6 +133,17 @@ public class BackgroundEditorController {
         bgPreviewStack.setClip(clip);
 
         bgMarkBand.widthProperty().addListener((obs, o, n) -> updateBgMarkOverlay());
+        bgMarkBand.setOnMousePressed(this::onMarkPressed);
+        bgMarkBand.setOnMouseDragged(this::onMarkDragged);
+        bgMarkBand.setOnMouseReleased(e -> draggedMark = null);
+        bgMarkBand.setOnMouseMoved(e -> bgMarkBand.setCursor(
+                nearestMark(e.getX()) != null ? Cursor.H_RESIZE : Cursor.DEFAULT));
+
+        editorRoot.setFocusTraversable(true);
+        editorRoot.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> editorRoot.requestFocus());
+        editorRoot.setOnDragOver(this::onEditorDragOver);
+        editorRoot.setOnDragDropped(this::onEditorDragDropped);
+        editorRoot.setOnKeyPressed(this::onEditorKeyPressed);
     }
 
     void init(SceneHost host, BackgroundTarget target) {
@@ -174,6 +196,7 @@ public class BackgroundEditorController {
     }
 
     void dispose() {
+        if (pendingBgPath == null && bgPreviewPlayer == null) return;
         onCancelBackground();
     }
 
@@ -182,7 +205,10 @@ public class BackgroundEditorController {
         FileChooser chooser = newBackgroundChooser(host.session().getLastImageFolderPath());
         File file = chooser.showOpenDialog(bgPreviewPanel.getScene().getWindow());
         if (file == null) return;
+        startPending(file);
+    }
 
+    private void startPending(File file) {
         disposeBgPreview();
         pendingBgPath = file.getAbsolutePath();
         pendingBgStart = null;
@@ -192,6 +218,77 @@ public class BackgroundEditorController {
         pendingBgRate = 1.0;
         resetPendingControls();
         loadBgPreview(pendingBgPath);
+    }
+
+    private void onEditorDragOver(DragEvent e) {
+        if (BackgroundFiles.firstSupported(e.getDragboard().getFiles()) != null) {
+            e.acceptTransferModes(TransferMode.COPY);
+        }
+        e.consume();
+    }
+
+    private void onEditorDragDropped(DragEvent e) {
+        File file = BackgroundFiles.firstSupported(e.getDragboard().getFiles());
+        if (file != null) startPending(file);
+        e.setDropCompleted(file != null);
+        e.consume();
+    }
+
+    private void onEditorKeyPressed(KeyEvent e) {
+        if (e.getCode() != KeyCode.V || !e.isShortcutDown()) return;
+        Clipboard cb = Clipboard.getSystemClipboard();
+        if (!cb.hasFiles()) return;
+        File file = BackgroundFiles.firstSupported(cb.getFiles());
+        if (file != null) {
+            startPending(file);
+            e.consume();
+        }
+    }
+
+    private boolean marksDraggable() {
+        return bgPreviewPlayer != null && !pendingBoomerangOn && pendingBgStart != null;
+    }
+
+    private Rectangle nearestMark(double x) {
+        if (!marksDraggable()) return null;
+        Rectangle best = null;
+        double bestDist = 8;
+        for (Rectangle tick : new Rectangle[] { bgMarkTickA, bgMarkTickB }) {
+            if (!tick.isVisible()) continue;
+            double d = Math.abs(tick.getX() + 1 - x);
+            if (d <= bestDist) {
+                bestDist = d;
+                best = tick;
+            }
+        }
+        return best;
+    }
+
+    private void onMarkPressed(MouseEvent e) {
+        draggedMark = nearestMark(e.getX());
+    }
+
+    private void onMarkDragged(MouseEvent e) {
+        if (draggedMark == null || !marksDraggable()) return;
+        Duration tot = bgPreviewPlayer.getTotalDuration();
+        double w = bgMarkBand.getWidth();
+        if (tot == null || tot.isUnknown() || tot.isIndefinite() || w <= 0) return;
+        double ms = Math.max(0, Math.min(1, e.getX() / w)) * tot.toMillis();
+        if (draggedMark == bgMarkTickA) {
+            if (pendingBgEnd != null && pendingBgEnd.toMillis() - ms < MIN_SEGMENT_MS) {
+                lblBgSegmentInfo.setText("Start must be at least 0.5s before end");
+                return;
+            }
+            pendingBgStart = Duration.millis(ms);
+        } else {
+            if (ms - pendingBgStart.toMillis() < MIN_SEGMENT_MS) {
+                lblBgSegmentInfo.setText("End must be at least 0.5s after start");
+                return;
+            }
+            pendingBgEnd = Duration.millis(ms);
+        }
+        updateBgSegmentLabel();
+        updateBgBoomerangEnablement();
     }
 
     static FileChooser newBackgroundChooser(String lastImageFolder) {
@@ -370,17 +467,17 @@ public class BackgroundEditorController {
         bgMarkTickA.setVisible(aFrac >= 0);
         if (aFrac >= 0) {
             bgMarkTickA.setX(aFrac * w - 1); bgMarkTickA.setY(0);
-            bgMarkTickA.setWidth(2);         bgMarkTickA.setHeight(6);
+            bgMarkTickA.setWidth(2);         bgMarkTickA.setHeight(12);
         }
         bgMarkTickB.setVisible(bFrac >= 0);
         if (bFrac >= 0) {
             bgMarkTickB.setX(bFrac * w - 1); bgMarkTickB.setY(0);
-            bgMarkTickB.setWidth(2);         bgMarkTickB.setHeight(6);
+            bgMarkTickB.setWidth(2);         bgMarkTickB.setHeight(12);
         }
         boolean hasRange = aFrac >= 0 && bFrac > aFrac;
         bgMarkRange.setVisible(hasRange);
         if (hasRange) {
-            bgMarkRange.setX(aFrac * w);               bgMarkRange.setY(1);
+            bgMarkRange.setX(aFrac * w);               bgMarkRange.setY(4);
             bgMarkRange.setWidth((bFrac - aFrac) * w); bgMarkRange.setHeight(4);
         }
     }

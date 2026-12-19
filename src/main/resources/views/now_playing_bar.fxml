@@ -22,6 +22,8 @@
 
     <HBox fx:id="trackInfo" spacing="12" alignment="CENTER_LEFT" GridPane.columnIndex="0">
         <CoverView fx:id="cover"/>
+        <Region fx:id="moodStrip" styleClass="now-playing-mood-strip" minWidth="4" prefWidth="4" maxWidth="4"
+                visible="false" managed="false"/>
         <VBox spacing="2" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
             <HBox spacing="6" alignment="CENTER_LEFT">
                 <Label fx:id="lblTitle" maxWidth="Infinity" styleClass="now-playing-title" HBox.hgrow="ALWAYS"/>

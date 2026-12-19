@@ -5,12 +5,11 @@
 <VBox xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.duhonha.dynamusic.controller.LibraryPanelController"
       spacing="10" VBox.vgrow="ALWAYS">
-    <Button text="📂 Open Folder" onAction="#onOpenFolder" maxWidth="Infinity" styleClass="btn-secondary"/>
-    <HBox fx:id="viewBar" spacing="8" alignment="CENTER_LEFT" styleClass="listen-only">
+    <HBox fx:id="viewBar" spacing="8" alignment="CENTER_LEFT">
         <fx:define>
             <ToggleGroup fx:id="viewGroup"/>
         </fx:define>
-        <HBox spacing="0" alignment="CENTER_LEFT">
+        <HBox spacing="0" alignment="CENTER_LEFT" styleClass="listen-only">
             <ToggleButton fx:id="btnFolders" text="Folders" toggleGroup="$viewGroup" selected="true"
                           styleClass="mode-switch-button, mode-switch-first"/>
             <ToggleButton fx:id="btnAlbums" text="Albums" toggleGroup="$viewGroup"
@@ -18,19 +17,27 @@
             <ToggleButton fx:id="btnArtists" text="Artists" toggleGroup="$viewGroup"
                           styleClass="mode-switch-button, mode-switch-last"/>
         </HBox>
+        <Button fx:id="btnFolderChip" onAction="#onOpenFolder" styleClass="btn-secondary, folder-chip"
+                textOverrun="CENTER_ELLIPSIS" alignment="CENTER_LEFT" minWidth="0" maxWidth="Infinity"
+                HBox.hgrow="ALWAYS"/>
         <Label fx:id="lblViewStatus" styleClass="playlist-counter" textOverrun="CENTER_ELLIPSIS"
-               alignment="CENTER_RIGHT" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+               alignment="CENTER_RIGHT" minWidth="0"/>
     </HBox>
-    <TextField fx:id="txtSearch" promptText="Search folders and tracks..."/>
+    <TextField fx:id="txtSearch" promptText="Search folders and tracks…"/>
     <StackPane VBox.vgrow="ALWAYS">
         <StackPane fx:id="foldersStack">
             <TreeView fx:id="treeFiles" showRoot="false"/>
             <Label fx:id="loadingLabel" text="Loading library..." styleClass="empty-state-hint"/>
             <VBox fx:id="emptyState" alignment="CENTER" spacing="12" styleClass="library-empty">
                 <Label text="Nothing to play yet" styleClass="empty-state-title"/>
+                <Label text="Listen plays your library. Session plays music for your table." wrapText="true"
+                       textAlignment="CENTER" styleClass="empty-state-hint, listen-only"/>
+                <Button text="Try Session" onAction="#onTrySession" styleClass="btn-secondary, listen-only"/>
                 <Button text="Open folder" onAction="#onOpenFolder" styleClass="btn-secondary"/>
                 <Label text="Drop audio files here" styleClass="empty-state-hint"/>
                 <Button text="Paste a YouTube link" onAction="#onPasteYoutubeLink" styleClass="btn-secondary"/>
+                <Label fx:id="lblEmptyHint" text="Copy a YouTube link first" styleClass="empty-state-hint"
+                       visible="false" managed="false"/>
             </VBox>
         </StackPane>
         <fx:include fx:id="browsePanel" source="browse_panel.fxml"/>

@@ -1,40 +1,41 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.component.IconButton;
+import com.duhonha.dynamusic.component.Icons;
 import javafx.application.Platform;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Tooltip;
 
 import java.util.function.DoubleConsumer;
 
-final class LibraryVisibility {
+final class LibraryVisibility implements LibraryModes.Panel {
 
     static final double DEFAULT_DIVIDER = 0.3;
     private static final double MIN_DIVIDER = 0.1;
     private static final double MAX_DIVIDER = 0.9;
     private static final double STACKED_DIVIDER = 0.45;
-    private static final String HIDE_TIP = "Hide the library";
-    private static final String SHOW_TIP = "Show the library";
 
     private final SplitPane split;
     private final Node library;
-    private final ToggleButton toggle;
+    private final Node rail;
     private final DoubleConsumer onDividerMoved;
-    private final Tooltip tooltip = new Tooltip();
     private double dividerPosition = DEFAULT_DIVIDER;
     private boolean applying = false;
     private boolean stacked = false;
 
-    LibraryVisibility(SplitPane split, Node library, ToggleButton toggle, DoubleConsumer onDividerMoved) {
+    LibraryVisibility(SplitPane split, Node library, Node rail, IconButton collapse, IconButton expand,
+                      DoubleConsumer onDividerMoved) {
         this.split = split;
         this.library = library;
-        this.toggle = toggle;
+        this.rail = rail;
         this.onDividerMoved = onDividerMoved;
-        toggle.setTooltip(tooltip);
+        collapse.setIcon(Icons.CHEVRON_LEFT);
+        collapse.setHint("Hide library");
+        expand.setIcon(Icons.CHEVRON_RIGHT);
+        expand.setHint("Show library");
         watchDivider();
-        syncToggle();
+        syncRail();
     }
 
     static double sanitize(double position) {
@@ -42,7 +43,8 @@ final class LibraryVisibility {
         return position;
     }
 
-    boolean isVisible() {
+    @Override
+    public boolean isVisible() {
         return split.getItems().contains(library);
     }
 
@@ -51,14 +53,15 @@ final class LibraryVisibility {
         if (isVisible()) applyDivider();
     }
 
-    void set(boolean visible) {
+    @Override
+    public void set(boolean visible) {
         if (visible == isVisible()) {
-            syncToggle();
+            syncRail();
             return;
         }
         if (visible) show();
         else hide();
-        syncToggle();
+        syncRail();
     }
 
     void setStacked(boolean on) {
@@ -101,8 +104,8 @@ final class LibraryVisibility {
         });
     }
 
-    private void syncToggle() {
-        toggle.setSelected(isVisible());
-        tooltip.setText(isVisible() ? HIDE_TIP : SHOW_TIP);
+    private void syncRail() {
+        rail.setVisible(!isVisible());
+        rail.setManaged(!isVisible());
     }
 }

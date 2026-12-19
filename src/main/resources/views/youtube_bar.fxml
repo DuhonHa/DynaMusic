@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import com.duhonha.dynamusic.component.IconButton?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
@@ -10,10 +11,7 @@
                    promptText="Paste YouTube URL..."/>
         <Button fx:id="btnPlayYoutube" text="Play" onAction="#onPlayYoutubeUrl"
                 minWidth="60" styleClass="btn-secondary"/>
-        <Button fx:id="btnAddYoutube" text="Add" onAction="#onAddYoutubeUrl"
-                minWidth="60" styleClass="btn-secondary"/>
-        <Button fx:id="btnBrowseYoutube" text="Browse" onAction="#onBrowseYouTube"
-                minWidth="60" styleClass="btn-secondary"/>
+        <IconButton fx:id="btnBrowseYoutube" onAction="#onBrowseYouTube"/>
     </HBox>
     <Label fx:id="lblYoutubeError" styleClass="error-label" text=""
            visible="false" managed="false" wrapText="true"/>

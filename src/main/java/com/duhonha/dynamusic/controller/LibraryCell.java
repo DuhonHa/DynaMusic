@@ -1,7 +1,11 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.tags.TrackTagStore;
+import javafx.geometry.Pos;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeCell;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
@@ -19,11 +23,17 @@ final class LibraryCell extends TreeCell<File> {
     }
 
     private final Host host;
+    private final TrackTagStore tags;
     private final ContextMenu fileMenu = new ContextMenu();
     private final ContextMenu folderMenu = new ContextMenu();
+    private final Tooltip nameTip = new Tooltip();
 
-    LibraryCell(Host host) {
+    LibraryCell(Host host, TrackTagStore tags) {
         this.host = host;
+        this.tags = tags;
+        setTextOverrun(OverrunStyle.ELLIPSIS);
+        setAlignment(Pos.CENTER_LEFT);
+        setPrefWidth(0);
         fileMenu.getItems().addAll(FileTrackMenuItems.create(host, this::getItem, () -> null));
 
         MenuItem newFromFolder = new MenuItem("New playlist from folder");
@@ -52,7 +62,16 @@ final class LibraryCell extends TreeCell<File> {
             setContextMenu(null);
             return;
         }
-        setText(item.isDirectory() ? "📁 " + item.getName() : item.getName());
-        setContextMenu(item.isDirectory() ? folderMenu : fileMenu);
+        if (item.isDirectory()) {
+            setText("📁 " + item.getName());
+            setContextMenu(folderMenu);
+            return;
+        }
+        setText(FolderTrackText.label(item, tags.peek(item)));
+        setContextMenu(fileMenu);
+        if (getTooltip() == null) {
+            nameTip.setText(item.getName());
+            setTooltip(nameTip);
+        }
     }
 }

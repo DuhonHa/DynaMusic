@@ -1,5 +1,6 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.component.IconButton;
 import com.duhonha.dynamusic.enums.TrackType;
 import com.duhonha.dynamusic.config.SessionConfig;
 import com.duhonha.dynamusic.config.SessionConfigManager;
@@ -23,12 +24,13 @@ import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.fxml.FXML;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.ToggleButton;
+import javafx.scene.control.TreeItem;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -50,7 +52,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @FXML private VBox mainRoot;
     @FXML private SplitPane mainSplit;
     @FXML private VBox leftPanel;
-    @FXML private ToggleButton btnToggleLibrary;
+    @FXML private VBox libraryRail;
+    @FXML private IconButton btnCollapseLibrary;
+    @FXML private IconButton btnExpandLibrary;
 
     @FXML private UpdateBarController updateBarController;
     @FXML private SceneBarController sceneBarController;
@@ -66,7 +70,6 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     // T-10: TabPane de modos
     @FXML private TabPane modeTabPane;
-    @FXML private Tab moodsTab;
     @FXML private Tab playlistsTab;
     @FXML private Tab pluginsTab;
     @FXML private VBox pluginsList;
@@ -84,6 +87,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     private final ModeShell modeShell = new ModeShell(musicService, ambiance, sessionConfig, () -> manager.save(sessionConfig));
     private SceneEditorController sceneEditor;
     private LibraryVisibility libraryVisibility;
+    private LibraryModes libraryModes;
 
     private boolean applyingSession = false;
 
@@ -109,7 +113,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             () -> modeShell.isListen(), lastListenTrack::placeholder);
     private final PlaylistPlayback playlistPlayback = new PlaylistPlayback(
             musicService, playlistManager, this::enterMode, this::refreshPlaylistView);
-    private final ActiveTransport transport = new ActiveTransport(musicService, playlistPlayback::startCurrent, () -> !modeShell.isListen());
+    private final ActiveTransport transport = new ActiveTransport(musicService, playlistPlayback::startCurrent, () -> !modeShell.isListen(),
+            () -> enterMode(MusicService.PlaybackMode.MOOD));
     private final RepeatSettings repeatSettings = new RepeatSettings(
             mode -> musicService.setLoop(mode.repeatsTrack()), playlistManager::setRepeat,
             mode -> musicService.setOnDemandLoop(mode.repeatsTrack()),
@@ -128,13 +133,14 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     @FXML
     public void initialize() {
-        libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, btnToggleLibrary,
+        libraryVisibility = new LibraryVisibility(mainSplit, leftPanel, libraryRail, btnCollapseLibrary, btnExpandLibrary,
                 this::onLibraryDividerMoved);
+        libraryModes = new LibraryModes(libraryVisibility, modeShell.modeProperty(), new ListenLibraryMemory(sessionConfig, this::saveSession)::remember);
         new ResponsiveLayout(mainRoot, libraryVisibility)
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
-        youTubeBarController.attach(this);
-        updateBarController.attach(this);
+        youTubeBarController.attach(this, () -> modeShell.isListen() ? null : moodPanelController.activeMood());
+        updateBarController.attach(this, modeShell.modeProperty());
         sceneBarController.attach(this);
         PluginBridge.attach(ambiance.plugins(), this, nowPlayingBarController, mainMenuController, mainRoot);
         ambianceToolbarController.attach(this);
@@ -142,15 +148,15 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         mainMenuController.attach(this);
         liveAuraController.attach(this);
         moodPanelController.attach(this);
-        libraryPanelController.attach(this, modeShell.modeProperty());
+        libraryPanelController.attach(this, modeShell.modeProperty(), libraryModes::show, modeShell::showSession);
         playlistPanelController.attach(this);
         PluginsPanel.attach(pluginsList, ambiance.plugins());
         nowPlaying.snapshotProperty().addListener((obs, oldValue, newValue) -> rememberListenTrack(newValue));
-        nowPlayingBarController.attach(this);
+        nowPlayingBarController.attach(this, moodPanelController::showProgress);
         modeShell.modeProperty().addListener((obs, oldMode, newMode) -> nowPlayingTracker.sync());
         nowPlayingTracker.sync();
         liveAuraController.refresh();
-        modeShell.install(mainRoot, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
+        modeShell.install(mainRoot, leftPanel, modeTabPane, modeSwitchController, () -> updateWindowMood(moodPanelController.activeMood()));
 
         saveDebounce.setOnFinished(e -> manager.save(sessionConfig));
 
@@ -166,7 +172,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
             });
         }
 
-        WindowFileDrop.install(mainRoot, fileOpener::open);
+        WindowFileDrop.install(mainRoot, fileOpener::open, youTubeBarController::offerLink);
 
         Platform.runLater(() -> {
             updateWindowMood(moodPanelController.activeMood());
@@ -286,7 +292,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     public boolean moodKeysEnabled() {
-        return MoodShortcuts.enabled(sessionConfig.getAppMode(), modeTabPane.getSelectionModel().getSelectedItem(), moodsTab);
+        return MoodShortcuts.enabled(sessionConfig.getAppMode());
     }
 
     private void restoreRepeatModes(SessionConfig saved) {
@@ -317,7 +323,10 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     public void switchTrack(TrackType type, boolean startPlaying) {
         if (type == null || !musicService.isLoaded(type)) return;
         boolean fromOtherSource = musicService.getPlaybackMode() != MusicService.PlaybackMode.MOOD;
-        if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) return;
+        if (!fromOtherSource && type == moodPanelController.activeMood() && musicService.getCurrentTrack() == type) {
+            transport.resumeMood(startPlaying);
+            return;
+        }
         boolean play = startPlaying || musicService.isPlaying();
         enterMode(MusicService.PlaybackMode.MOOD);
         musicService.switchTrack(type, play);
@@ -364,8 +373,8 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     }
 
     @Override
-    public void focusYoutubeUrl() {
-        youTubeBarController.focusUrl();
+    public boolean pasteYoutubeLink() {
+        return youTubeBarController.pasteFromClipboard();
     }
 
     @Override
@@ -390,13 +399,11 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
 
     @FXML
     private void onToggleLibrary() {
-        libraryVisibility.set(btnToggleLibrary.isSelected());
-        sessionConfig.setLibraryCollapsed(!libraryVisibility.isVisible());
-        manager.save(sessionConfig);
+        libraryModes.toggle();
     }
 
-    @FXML
-    private void onOpenCafecito() {
+    @Override
+    public void openSupportPage() {
         if (hostServices != null) hostServices.showDocument(CAFECITO_URL);
     }
 
@@ -439,6 +446,9 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override public String windowMoodId() { return mainRoot.getId(); }
     @Override public Window window() { return mainRoot.getScene().getWindow(); }
     @Override public void openMusicFolder() { libraryPanelController.openFolder(); }
+    @Override public void duplicateActiveScene(String name) { sceneBarController.duplicateActive(name); }
+    @Override public void revealPlayingTrack() { playlistPanelController.revealPlaying(); }
+    @Override public ReadOnlyObjectProperty<TreeItem<File>> librarySelection() { return libraryPanelController.selection(); }
     @Override public void importPlaylists() { playlistPanelController.importFromDialog(); }
     @Override public void exportPlaylist() { playlistPanelController.exportToDialog(); }
     @Override public void importScenes() { sceneBarController.importFromDialog(); }
@@ -453,6 +463,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
     @Override
     public void onSceneRenamed() {
         sceneBarController.refresh();
+        nowPlayingBarController.refresh();
     }
 
     @Override
@@ -616,7 +627,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
         sessionConfig.setMinimizeToTray(cfg.isMinimizeToTray());
         sessionConfig.setLibraryDividerPosition(cfg.getLibraryDividerPosition());
         libraryVisibility.setDividerPosition(cfg.getLibraryDividerPosition());
-        libraryVisibility.set(!cfg.isLibraryCollapsed());
+        libraryModes.restoreListen(cfg.isLibraryCollapsed());
 
         restoreRepeatModes(cfg);
         playlistManager.setPlaylists(cfg.getPlaylists());

@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
 <HBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="ambianceBlock"
       fx:controller="com.duhonha.dynamusic.controller.AmbianceToolbarController"
-      spacing="8" alignment="CENTER_LEFT" styleClass="session-only">
-    <SplitMenuButton fx:id="btnToggleAmbiance" text="Show ambiance" onAction="#onToggleAmbiance"
-                     minWidth="-Infinity" styleClass="btn-menu"/>
+      spacing="8" alignment="CENTER_LEFT" styleClass="session-only, ambiance-block">
+    <StackPane fx:id="thumbBox" styleClass="ambiance-thumb">
+        <ImageView fx:id="thumbView" preserveRatio="true"/>
+    </StackPane>
+    <VBox spacing="2" alignment="CENTER_LEFT">
+        <Label text="Players see" styleClass="ambiance-title"/>
+        <Label fx:id="lblWhere" text="Hidden" styleClass="ambiance-where"/>
+    </VBox>
+    <Region HBox.hgrow="ALWAYS"/>
+    <ToggleButton fx:id="btnOnScreen" text="On screen" onAction="#onToggleAmbiance"
+                  minWidth="-Infinity" styleClass="btn-toggle"/>
+    <MenuButton fx:id="btnScreenMenu" minWidth="-Infinity" styleClass="btn-menu, ambiance-menu"/>
 </HBox>

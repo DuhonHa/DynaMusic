@@ -13,6 +13,7 @@ import javafx.scene.input.TransferMode;
 import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 final class WindowFileDrop {
 
@@ -22,11 +23,14 @@ final class WindowFileDrop {
     private WindowFileDrop() {
     }
 
-    static void install(Node window, Consumer<List<File>> onDropped) {
+    static void install(Node window, Consumer<List<File>> onDropped, Predicate<String> onText) {
         window.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (!PASTE.match(event) || event.getTarget() instanceof TextInputControl) return;
             List<File> pasted = Clipboard.getSystemClipboard().getFiles();
-            if (OpenIntent.of(pasted).isEmpty()) return;
+            if (OpenIntent.of(pasted).isEmpty()) {
+                pasteText(onText, event);
+                return;
+            }
             onDropped.accept(pasted);
             event.consume();
         });
@@ -41,6 +45,11 @@ final class WindowFileDrop {
             event.setDropCompleted(accepted);
             event.consume();
         });
+    }
+
+    private static void pasteText(Predicate<String> onText, KeyEvent event) {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        if (clipboard.hasString() && onText.test(clipboard.getString())) event.consume();
     }
 
     private static boolean carriesOpenableFiles(DragEvent event) {
