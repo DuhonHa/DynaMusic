@@ -25,7 +25,9 @@
         <MenuItem text="Audio…" onAction="#onAudioSettings"/>
         <CheckMenuItem fx:id="minimizeToTray" text="Minimize to tray" onAction="#onMinimizeToTray"/>
     </Menu>
-    <Menu text="Help">
+    <Menu fx:id="helpMenu" text="Help">
+        <MenuItem fx:id="updateItem" visible="false"/>
+        <SeparatorMenuItem fx:id="updateSeparator" visible="false"/>
         <MenuItem text="Keyboard shortcuts" onAction="#onShortcuts"/>
         <MenuItem text="What's new" onAction="#onWhatsNew"/>
         <SeparatorMenuItem/>

@@ -52,4 +52,27 @@ class UpdateBarGateTest {
         gate.listening(true);
         assertFalse(gate.visible());
     }
+
+    @Test
+    void inSessionTheMenuHintsAndRevealShowsTheBar() {
+        UpdateBarGate gate = new UpdateBarGate();
+        gate.listening(false);
+        gate.updateReady();
+        assertFalse(gate.visible());
+        assertTrue(gate.menuHint());
+        gate.reveal();
+        assertTrue(gate.visible());
+        assertFalse(gate.menuHint());
+        gate.dismiss();
+        assertFalse(gate.visible());
+        assertFalse(gate.menuHint());
+    }
+
+    @Test
+    void revealDoesNothingWithoutAnUpdate() {
+        UpdateBarGate gate = new UpdateBarGate();
+        gate.reveal();
+        gate.updateReady();
+        assertFalse(gate.visible());
+    }
 }

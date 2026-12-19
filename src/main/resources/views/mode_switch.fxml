@@ -5,7 +5,8 @@
 
 <HBox xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.duhonha.dynamusic.controller.ModeSwitchController"
-      spacing="0" alignment="CENTER" styleClass="mode-switch">
+      spacing="0" alignment="CENTER" styleClass="mode-switch"
+      maxWidth="-Infinity" maxHeight="-Infinity">
     <fx:define>
         <ToggleGroup fx:id="modeGroup"/>
     </fx:define>
