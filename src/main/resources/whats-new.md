@@ -1,3 +1,7 @@
+## 3.0.1
+- Searching the library and dragging songs onto the mood cards no longer freezes the app on big libraries: titles load only for the folders you open.
+- Imported scenes find their songs by title too: the track number, the extension and small differences in the name no longer leave a mood empty.
+
 ## 3.0.0
 - Session mood cards always show their color, say Playing or Paused, and show how far the track has gone.
 - Keys 1 to 4 switch mood from any tab in Session, also from the number pad, and never while you type in a field. Clicking the active mood while it is paused resumes it.
