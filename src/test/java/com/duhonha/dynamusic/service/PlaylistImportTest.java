@@ -46,6 +46,23 @@ class PlaylistImportTest {
     }
 
     @Test
+    void missingPathFallsBackToTheEntryTitle() throws IOException {
+        Path album = Files.createDirectories(dir.resolve("Music/Some Artist/Album"));
+        Path song = Files.createFile(album.resolve("03 Real Song.flac"));
+        File playlist = Files.writeString(dir.resolve("Mix.m3u8"), """
+                #EXTM3U
+                #EXTINF:215,Some Artist - Real Song
+                C:\\Other\\track7.mp3
+                """).toFile();
+
+        PlaylistImport.Result result = PlaylistImport.readAll(List.of(playlist), Optional.of(dir.resolve("Music")))
+                .get(0);
+
+        assertEquals(1, result.found());
+        assertEquals(song.toString(), result.items().get(0).getPath());
+    }
+
+    @Test
     void tracksNextToThePlaylistAreFoundWithoutALibrary() throws IOException {
         Path folder = Files.createDirectories(dir.resolve("Shared/Songs"));
         Files.createFile(folder.resolve("a.flac"));

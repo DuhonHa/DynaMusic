@@ -82,7 +82,7 @@ A file that is a single scene object, or a bare array of scenes, is also accepte
 
 ### Paths
 
-A path can be absolute (`E:\Musica\Boss.flac`), relative to the scene file (`backgrounds/castle.mp4`), or just a file name (`Boss.flac`). If the file is not where the path says, DynaMusic looks for a file with the same name in your music library and next to the scene file, so names alone usually work.
+A path can be absolute (`E:\Musica\Boss.flac`), relative to the scene file (`backgrounds/castle.mp4`), or just a file name (`Boss.flac`). If the file is not where the path says, DynaMusic looks for a file with the same name in your music library and next to the scene file, so names alone usually work. The name can even be just the song title: the track number, the extension and bracketed parts like `(Platinum Mix)` are optional, and `Artist - Title` also works. If several songs fit equally well none is picked and the import lists the file as missing.
 
 ## Asking an AI to write scenes
 

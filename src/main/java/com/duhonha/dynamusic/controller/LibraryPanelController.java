@@ -5,6 +5,7 @@ import com.duhonha.dynamusic.model.AppMode;
 import com.duhonha.dynamusic.service.FfmpegLocator;
 import com.duhonha.dynamusic.service.MusicService;
 import com.duhonha.dynamusic.tags.TrackTagStore;
+import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -50,7 +51,7 @@ public final class LibraryPanelController {
 
     private static final Duration SEARCH_DEBOUNCE = Duration.millis(200);
     private static final long TYPE_AHEAD_TIMEOUT_MILLIS = 1000;
-    private static final int TAG_BATCH = 200;
+    private static final Duration TAG_REFRESH = Duration.millis(300);
     private static final String CHANGE_FOLDER = "Change music folder";
     private static final KeyCodeCombination FIND = new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
 
@@ -103,6 +104,8 @@ public final class LibraryPanelController {
     private final AtomicInteger scanGeneration = new AtomicInteger();
     private final BooleanProperty loading = new SimpleBooleanProperty();
     private final PauseTransition searchDebounce = new PauseTransition(SEARCH_DEBOUNCE);
+    private final PauseTransition tagRefresh = new PauseTransition(TAG_REFRESH);
+    private final TreeTagFeeder tagFeeder = new TreeTagFeeder(files -> tags.request(files));
     private final TypeAheadMatcher typeAhead = new TypeAheadMatcher(System::currentTimeMillis, TYPE_AHEAD_TIMEOUT_MILLIS);
 
     void attach(Host host, ReadOnlyObjectProperty<AppMode> mode, Runnable showLibrary, Runnable showSession) {
@@ -118,6 +121,7 @@ public final class LibraryPanelController {
         loadingLabel.visibleProperty().bind(treeFiles.rootProperty().isNull().and(loading));
         treeFiles.visibleProperty().bind(treeFiles.rootProperty().isNotNull());
         searchDebounce.setOnFinished(e -> rebuildTree());
+        tagRefresh.setOnFinished(e -> treeFiles.refresh());
         txtSearch.textProperty().addListener((obs, oldVal, newVal) -> onSearchChanged(newVal));
         treeFiles.setCellFactory(tv -> new LibraryCell(host, tags));
         FfmpegLocator.onResolved(() -> Platform.runLater(treeFiles::refresh));
@@ -162,22 +166,7 @@ public final class LibraryPanelController {
     }
 
     private void onTagsLoaded() {
-        treeFiles.refresh();
-        if (!txtSearch.getText().isBlank()) searchDebounce.playFromStart();
-    }
-
-    private void requestTags(TreeItem<File> root) {
-        List<File> files = new ArrayList<>();
-        collectFiles(root, files);
-        for (int from = 0; from < files.size(); from += TAG_BATCH) {
-            tags.request(files.subList(from, Math.min(from + TAG_BATCH, files.size())));
-        }
-    }
-
-    private static void collectFiles(TreeItem<File> node, List<File> files) {
-        if (node == null) return;
-        if (node.getValue() != null && node.getValue().isFile()) files.add(node.getValue());
-        node.getChildren().forEach(child -> collectFiles(child, files));
+        if (tagRefresh.getStatus() != Animation.Status.RUNNING) tagRefresh.playFromStart();
     }
 
     private void attachViews(Host host, ReadOnlyObjectProperty<AppMode> mode) {
@@ -379,7 +368,7 @@ public final class LibraryPanelController {
         if (generation != scanGeneration.get()) return;
         loading.set(false);
         treeFiles.setRoot(root);
-        requestTags(root);
+        tagFeeder.feed(root);
         if (pendingReveal == null) return;
         File file = pendingReveal;
         pendingReveal = null;
