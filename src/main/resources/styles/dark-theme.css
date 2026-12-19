@@ -888,6 +888,9 @@
 .main-menu .menu:showing {
     -fx-background-color: #2f2f38;
 }
+.main-menu .menu.has-update .label {
+    -fx-text-fill: -mood-accent;
+}
 .main-menu .menu:hover .label,
 .main-menu .menu:showing .label {
     -fx-text-fill: #ffffff;

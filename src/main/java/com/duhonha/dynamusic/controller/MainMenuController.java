@@ -40,6 +40,9 @@ public final class MainMenuController {
 
     @FXML private Menu pluginsMenu;
     @FXML private CheckMenuItem minimizeToTray;
+    @FXML private Menu helpMenu;
+    @FXML private MenuItem updateItem;
+    @FXML private SeparatorMenuItem updateSeparator;
 
     private final SeparatorMenuItem pluginSeparator = new SeparatorMenuItem();
     private Host host;
@@ -54,6 +57,17 @@ public final class MainMenuController {
 
     void showMinimizeToTray() {
         minimizeToTray.setSelected(host.session().isMinimizeToTray());
+    }
+
+    void showUpdateHint(String version, Runnable reveal) {
+        boolean show = version != null;
+        helpMenu.setText(show ? "Help \u2022" : "Help");
+        helpMenu.getStyleClass().remove("has-update");
+        if (show) helpMenu.getStyleClass().add("has-update");
+        updateItem.setText(show ? "Update " + version + " is ready\u2026" : "");
+        updateItem.setOnAction(e -> reveal.run());
+        updateItem.setVisible(show);
+        updateSeparator.setVisible(show);
     }
 
     void addPluginItem(MenuItem item) {

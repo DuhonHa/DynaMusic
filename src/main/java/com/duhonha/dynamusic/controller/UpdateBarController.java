@@ -34,9 +34,11 @@ public final class UpdateBarController {
     private final UpdateBarGate gate = new UpdateBarGate();
     private Host host;
     private UpdateManager.ReadyUpdate readyUpdate;
+    private MainMenuController menu;
 
-    void attach(Host host, ObservableValue<AppMode> mode) {
+    void attach(Host host, ObservableValue<AppMode> mode, MainMenuController menu) {
         this.host = host;
+        this.menu = menu;
         gate.listening(mode.getValue() == AppMode.LISTEN);
         mode.addListener((obs, oldMode, newMode) -> {
             gate.listening(newMode == AppMode.LISTEN);
@@ -63,6 +65,12 @@ public final class UpdateBarController {
     private void applyVisibility() {
         updateBar.setVisible(gate.visible());
         updateBar.setManaged(gate.visible());
+        menu.showUpdateHint(gate.menuHint() ? readyUpdate.version().toString() : null, this::reveal);
+    }
+
+    private void reveal() {
+        gate.reveal();
+        applyVisibility();
     }
 
     private void showOnCloseButton(boolean show) {
