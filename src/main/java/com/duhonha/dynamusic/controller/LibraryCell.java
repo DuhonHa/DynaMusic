@@ -7,6 +7,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeCell;
+import javafx.scene.control.TreeItem;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
@@ -53,6 +54,11 @@ final class LibraryCell extends TreeCell<File> {
         });
     }
 
+    private boolean isFolder() {
+        TreeItem<File> node = getTreeItem();
+        return node != null && !node.getChildren().isEmpty();
+    }
+
     @Override
     protected void updateItem(File item, boolean empty) {
         super.updateItem(item, empty);
@@ -62,7 +68,7 @@ final class LibraryCell extends TreeCell<File> {
             setContextMenu(null);
             return;
         }
-        if (item.isDirectory()) {
+        if (isFolder()) {
             setText("📁 " + item.getName());
             setContextMenu(folderMenu);
             return;

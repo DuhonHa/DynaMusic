@@ -26,6 +26,7 @@ public final class TrackRelinker {
     private final List<Path> roots;
     private final Function<File, List<File>> collector;
     private Map<String, List<Path>> byName;
+    private TrackNameMatch fuzzy;
 
     public TrackRelinker(List<Path> roots) {
         this(roots, AudioFileCollector::collect);
@@ -94,6 +95,7 @@ public final class TrackRelinker {
         List<String> wanted = components(location);
         if (wanted.isEmpty()) return Optional.empty();
         List<Path> candidates = index().getOrDefault(wanted.get(wanted.size() - 1), List.of());
+        if (candidates.isEmpty()) return fuzzySearch(location);
         int best = 0;
         List<Path> winners = new ArrayList<>();
         for (Path candidate : candidates) {
@@ -106,6 +108,16 @@ public final class TrackRelinker {
         }
         if (winners.isEmpty() || (best == 1 && winners.size() > 1)) return Optional.empty();
         return Optional.of(winners.get(0));
+    }
+
+    private Optional<Path> fuzzySearch(String location) {
+        List<String> parts = new ArrayList<>();
+        for (String part : SEPARATORS.split(location)) {
+            if (!part.isEmpty() && !part.endsWith(":")) parts.add(part);
+        }
+        if (parts.isEmpty()) return Optional.empty();
+        index();
+        return fuzzy.find(parts.get(parts.size() - 1), parts.subList(0, parts.size() - 1));
     }
 
     private static int sharedTail(List<String> wanted, Path candidate) {
@@ -141,6 +153,7 @@ public final class TrackRelinker {
         built.values().forEach(paths -> paths.sort(Comparator.comparingInt(Path::getNameCount)
                 .thenComparing(Path::toString)));
         byName = built;
+        fuzzy = new TrackNameMatch(built.values().stream().flatMap(List::stream).toList());
         return byName;
     }
 

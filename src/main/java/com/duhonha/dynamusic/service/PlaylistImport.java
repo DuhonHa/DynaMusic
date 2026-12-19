@@ -64,6 +64,9 @@ public final class PlaylistImport {
         List<String> missing = new ArrayList<>();
         for (M3uPlaylist.Entry entry : entries) {
             Optional<Path> resolved = relinker.resolve(entry.location(), baseDir);
+            if (resolved.isEmpty() && entry.youtubeUrl() == null && entry.title() != null) {
+                resolved = relinker.resolve(entry.title(), null);
+            }
             if (resolved.isPresent()) {
                 String title = entry.youtubeUrl() != null ? entry.title() : null;
                 items.add(new PlaylistItem(resolved.get().toString(), entry.youtubeUrl(), title));
