@@ -41,7 +41,10 @@ final class MoodBackgroundMenu {
     private void chooseFor(AuraSlot slot) {
         FileChooser chooser = BackgroundEditorController.newBackgroundChooser(host.session().getLastImageFolderPath());
         File file = chooser.showOpenDialog(host.window());
-        if (file == null) return;
+        if (file != null) assign(slot, file);
+    }
+
+    void assign(AuraSlot slot, File file) {
         BackgroundConfig cfg = BackgroundTarget.of(slot).getOrCreateIn(host.session().getActiveScene());
         cfg.setPath(file.getAbsolutePath());
         cfg.setSegmentStartMs(null);

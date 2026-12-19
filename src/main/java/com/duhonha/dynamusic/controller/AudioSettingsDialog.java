@@ -21,7 +21,6 @@ final class AudioSettingsDialog {
 
     private static final String TITLE = "Audio settings";
     private static final String LIMIT_LABEL = "Maximum cache size";
-    private static final String CLEAR_LABEL = "Clear cache";
     private static final String CLOSE_LABEL = "Close";
     private static final double CONTENT_SPACING = 10;
     private static final double CONTENT_PADDING = 16;
@@ -37,10 +36,14 @@ final class AudioSettingsDialog {
         choice.setValue(current);
         Label usage = new Label();
         usage.getStyleClass().add("now-playing-detail");
-        Runnable refresh = () -> usage.setText(CacheUsageText.usage(usedBytes.getAsLong(), choice.getValue()));
-        choice.valueProperty().addListener((observable, previous, chosen) -> onLimitChosen.accept(chosen, refresh));
-        Button clear = new Button(CLEAR_LABEL);
+        Button clear = new Button();
         clear.getStyleClass().add("btn-secondary");
+        Runnable refresh = () -> {
+            long used = usedBytes.getAsLong();
+            usage.setText(CacheUsageText.usage(used, choice.getValue()));
+            clear.setText(CacheUsageText.clearLabel(used));
+        };
+        choice.valueProperty().addListener((observable, previous, chosen) -> onLimitChosen.accept(chosen, refresh));
         clear.setOnAction(event -> onClear.accept(refresh));
         refresh.run();
         VBox content = new VBox(CONTENT_SPACING, new Label(LIMIT_LABEL), choice, usage, clear, streamingSection);

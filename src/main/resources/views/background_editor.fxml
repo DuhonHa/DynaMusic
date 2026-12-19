@@ -6,7 +6,7 @@
 <?import javafx.scene.image.ImageView?>
 <?import com.duhonha.dynamusic.component.FilledSlider?>
 
-<VBox xmlns:fx="http://javafx.com/fxml/1"
+<VBox fx:id="editorRoot" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.duhonha.dynamusic.controller.BackgroundEditorController"
       spacing="10">
 
@@ -37,7 +37,7 @@
         </StackPane>
         <HBox spacing="4" alignment="CENTER_LEFT">
             <Region minWidth="35" maxWidth="35"/>
-            <Pane fx:id="bgMarkBand" HBox.hgrow="ALWAYS" prefHeight="6" minHeight="6" maxHeight="6"/>
+            <Pane fx:id="bgMarkBand" HBox.hgrow="ALWAYS" prefHeight="12" minHeight="12" maxHeight="12"/>
             <Region minWidth="35" maxWidth="35"/>
         </HBox>
         <HBox spacing="4" alignment="CENTER_LEFT">

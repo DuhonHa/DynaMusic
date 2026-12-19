@@ -21,4 +21,10 @@ class CacheUsageTextTest {
         assertEquals("Using 1.5 GB of 2 GB", CacheUsageText.usage(1536L * 1024 * 1024, CacheLimit.GB_2));
         assertEquals("Using 0 B of 512 MB", CacheUsageText.usage(0, CacheLimit.MB_512));
     }
+
+    @Test
+    void clearLabelShowsWhatItFrees() {
+        assertEquals("Clear cache (2.1 GB)", CacheUsageText.clearLabel(2254857831L));
+        assertEquals("Clear cache (0 B)", CacheUsageText.clearLabel(0));
+    }
 }

@@ -1,11 +1,13 @@
 package com.duhonha.dynamusic.controller;
 
 import com.duhonha.dynamusic.config.SessionConfig;
+import com.duhonha.dynamusic.model.AppMode;
 import com.duhonha.dynamusic.service.UpdateChecker;
 import com.duhonha.dynamusic.service.UpdateChoice;
 import com.duhonha.dynamusic.service.UpdateManager;
 import com.duhonha.dynamusic.service.UpdateOffer;
 import javafx.application.Platform;
+import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -29,11 +31,17 @@ public final class UpdateBarController {
     @FXML private Button btnUpdateNow;
     @FXML private Button btnUpdateOnClose;
 
+    private final UpdateBarGate gate = new UpdateBarGate();
     private Host host;
     private UpdateManager.ReadyUpdate readyUpdate;
 
-    void attach(Host host) {
+    void attach(Host host, ObservableValue<AppMode> mode) {
         this.host = host;
+        gate.listening(mode.getValue() == AppMode.LISTEN);
+        mode.addListener((obs, oldMode, newMode) -> {
+            gate.listening(newMode == AppMode.LISTEN);
+            applyVisibility();
+        });
         UpdateManager.get().checkAsync(this::isOffered, update -> Platform.runLater(() -> showUpdateNotice(update)));
     }
 
@@ -48,8 +56,13 @@ public final class UpdateBarController {
         lblUpdate.setText("Version " + update.version() + " is ready");
         btnUpdateNow.setDisable(false);
         showOnCloseButton(true);
-        updateBar.setVisible(true);
-        updateBar.setManaged(true);
+        gate.updateReady();
+        applyVisibility();
+    }
+
+    private void applyVisibility() {
+        updateBar.setVisible(gate.visible());
+        updateBar.setManaged(gate.visible());
     }
 
     private void showOnCloseButton(boolean show) {
@@ -111,7 +124,7 @@ public final class UpdateBarController {
             host.session().setSkippedUpdateVersion(update.version().toString());
             host.saveSession();
         }
-        updateBar.setVisible(false);
-        updateBar.setManaged(false);
+        gate.dismiss();
+        applyVisibility();
     }
 }

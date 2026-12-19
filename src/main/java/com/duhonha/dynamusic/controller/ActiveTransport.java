@@ -1,5 +1,7 @@
 package com.duhonha.dynamusic.controller;
 
+import com.duhonha.dynamusic.enums.TrackType;
+import com.duhonha.dynamusic.model.NowPlayingSource;
 import com.duhonha.dynamusic.service.MusicService;
 
 import java.util.function.BooleanSupplier;
@@ -9,14 +11,22 @@ final class ActiveTransport {
     private final MusicService musicService;
     private final Runnable startPlaylist;
     private final BooleanSupplier moodAllowed;
+    private final Runnable enterMood;
 
-    ActiveTransport(MusicService musicService, Runnable startPlaylist, BooleanSupplier moodAllowed) {
+    ActiveTransport(MusicService musicService, Runnable startPlaylist, BooleanSupplier moodAllowed,
+                    Runnable enterMood) {
         this.musicService = musicService;
         this.startPlaylist = startPlaylist;
         this.moodAllowed = moodAllowed;
+        this.enterMood = enterMood;
     }
 
     void togglePlayPause() {
+        if (shouldTakeOverWithMood()) {
+            enterMood.run();
+            musicService.fadeInAndPlay();
+            return;
+        }
         switch (musicService.activeSource()) {
             case PREVIEW -> togglePreview();
             case MOOD -> toggleMood();
@@ -24,6 +34,18 @@ final class ActiveTransport {
             case ON_DEMAND -> toggleOnDemand();
             default -> { }
         }
+    }
+
+    void resumeMood(boolean startPlaying) {
+        if (startPlaying && !musicService.isPlaying()) musicService.fadeInAndPlay();
+    }
+
+    private boolean shouldTakeOverWithMood() {
+        TrackType mood = musicService.getCurrentTrack();
+        return moodAllowed.getAsBoolean()
+                && musicService.activeSource() == NowPlayingSource.PLAYLIST
+                && !musicService.isPlaylistPlaying()
+                && mood != null && musicService.isLoaded(mood);
     }
 
     void seek(double fraction) {

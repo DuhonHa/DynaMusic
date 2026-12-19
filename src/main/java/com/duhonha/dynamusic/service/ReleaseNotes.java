@@ -46,6 +46,14 @@ public final class ReleaseNotes {
         }
     }
 
+    public static List<Release> forVersion(List<Release> all, Optional<Version> running) {
+        if (running.isEmpty()) return List.of();
+        return all.stream()
+                .filter(r -> r.version().equals(running.get()))
+                .filter(r -> !r.changes().isEmpty())
+                .toList();
+    }
+
     public static List<Release> toShow(List<Release> all, Optional<Version> running, String lastSeen) {
         if (running.isEmpty() || SessionConfig.FRESH_INSTALL.equals(lastSeen)) return List.of();
         Version current = running.get();

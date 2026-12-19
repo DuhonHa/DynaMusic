@@ -6,27 +6,27 @@ A music player with two modes. **Listen** is an everyday player built for high-r
 
 Personal, non-commercial project.
 
-![Listen mode: library by folders, albums or artists, playlists and the playback bar showing the file quality](docs/screenshot-listen.png)
+![Listen mode: library with tag titles and the folder chip, a playlist with track lengths and total time, and the playback bar showing the file quality](docs/screenshot-listen.png)
 
-![Session mode: scene, library, mood cards and the Live aura strip](docs/screenshot-main.png)
+![Session mode: scene bar, the Players see block with a live thumbnail, colored mood cards with the one playing filled in, and the Aura tab](docs/screenshot-main.png)
 
-![Scene editor: track, preset, colors, layers, levels and background per mood](docs/screenshot-scene-editor.png)
+![Scene editor: moods on the left; track, look presets with Customize open, and background on the right](docs/screenshot-scene-editor.png)
 
-![Playlists with the title, artist and album of each track](docs/screenshot-playlists.png)
+![Playlists with the title, artist, album and length of each track, the playing row and the total time](docs/screenshot-playlists.png)
 
-![Ambiance window with the Fire aura: vignette, embers on the sides and edge glow over a sample background](docs/screenshot-ambiance.png)
+![Ambiance window with the Holy aura over a sample background](docs/screenshot-ambiance.png)
 
 ## Features
 
-- **Listen and Session modes**: switch from the header; the app remembers the last one.
-- **Library** by folders, albums or artists, with accent-insensitive search.
+- **Listen and Session modes**: switch from the center of the header; it takes the color of the mood, and the app remembers the last mode.
+- **Library** by folders, albums or artists, with tag titles, accent-insensitive search (**Ctrl+F**) and a fold button.
 - **High-res audio**: FLAC and WAV through shared WASAPI, or exclusive for bit-perfect output. Follows changes of the Windows output device.
 - **Scenes** with one track per mood, a background (image or video) and an aura per mood.
 - **Reactive aura** that follows the kick, the snare and the melody without covering the center of the screen.
-- **Ambiance window** to show on another monitor.
-- **Play now and playlists** to play any track outside the moods.
+- **Ambiance window** to show on another monitor or fullscreen, with a live thumbnail of what the players see.
+- **Play now and playlists** to play any track outside the moods, with the length of every track and the total time.
 - **Import and export** playlists (`.m3u8`) and scenes (`.dynascene.json`), simple enough to have an AI write scenes for you. See [the guide](docs/import-export.md).
-- **YouTube**: search and download audio from the app.
+- **YouTube**: paste a link anywhere to play it, add it to a playlist or use it for a mood; search and download audio from the app.
 - **Plugins**: install add-ons such as a boss health bar, a phone remote or scene effects, or write your own.
 
 ## Install
@@ -39,19 +39,19 @@ Optional: **Node.js** or **Deno** improve YouTube downloads.
 
 | Action | How |
 |---|---|
-| Load music | **Open Folder** |
+| Load music | The folder chip above the library, or **File > Open music folder…** |
 | Assign a track to a mood | Drag it onto the card, or right-click → **Assign to** |
 | Switch mood | Keys **1 / 2 / 3 / 4** or click the card |
 | Listen without assigning | Double-click in the library |
 | Play on demand | Right-click → **Play now**, or **Enter** |
-| YouTube | Paste a URL and **Add** or **Play**; **Browse** to search |
-| Scenes | **+** to create, **Save as** to duplicate, **Edit scene** for auras and background |
-| Import and export | Drop `.m3u8` playlists or `.dynascene.json` scenes on the window, or use **Import** and **Export** in the playlists panel, the scene bar and the **File** menu. [Guide](docs/import-export.md) |
-| Remove the background | **Edit scene** → **Background** → **Remove** |
-| Tweak the aura live | **Live aura** strip |
-| Ambiance window | **Show/Hide ambiance**; the arrow picks the monitor |
+| YouTube | Paste a link with **Ctrl+V** and choose **Play now**, **Add to playlist** or **Use for** the active mood; **Enter** in the link field plays it; the search button browses |
+| Scenes | **+ New** to create; its arrow has **Duplicate scene** and **Import scenes**. **Edit** opens the scene editor for tracks, looks and backgrounds; every change shows **Saved** with an **Undo** |
+| Import and export | Drop `.m3u8` playlists or `.dynascene.json` scenes on the window, or use **Import** and **Export** in the playlists panel, **+ New > Import scenes** and **Export** in the scene editor, and the **File** menu. [Guide](docs/import-export.md) |
+| Backgrounds | Drop an image or video on a mood card, or in **Edit** pick **Same as scene** or **Own background**; in the background editor drop or paste a file and drag the start and end marks |
+| Tweak the aura live | **Aura** tab: it says if it follows the mood or overrides it; **Back to mood** undoes the override |
+| Ambiance window | **Players see** block: **On screen** shows or hides it, the arrow picks the screen and **Fullscreen**. In the window, **F11** toggles fullscreen and **Esc** leaves it |
 | Mini player | Button next to the volume. Always on top; drag it by the cover, resize it, or use the arrows to switch between the cover and a compact bar. The corner button goes back to the main window |
-| Arrange the window | Drag the header to a screen edge or corner, use **Win + arrows**, or hover the maximize button for Windows snap layouts. On a narrow window the library stacks above the playlists; **Library** hides it |
+| Arrange the window | Drag the header to a screen edge or corner, use **Win + arrows**, or hover the maximize button for Windows snap layouts. On a narrow window the library stacks above the playlists; the arrow in the library header folds it |
 | Keep it in the tray | **Settings > Minimize to tray**, then minimize; click the tray icon to come back, right-click it for the controls |
 
 ## Plugins

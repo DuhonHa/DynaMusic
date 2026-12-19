@@ -72,6 +72,13 @@ class ReleaseNotesTest {
     }
 
     @Test
+    void forVersionReturnsOnlyTheRunningRelease() {
+        assertEquals(List.of("2.2.0"), versions(ReleaseNotes.forVersion(ALL, v("2.2.0"))));
+        assertTrue(ReleaseNotes.forVersion(ALL, v("9.9.9")).isEmpty());
+        assertTrue(ReleaseNotes.forVersion(ALL, Optional.empty()).isEmpty());
+    }
+
+    @Test
     void theBundledNotesParse() {
         List<Release> bundled = ReleaseNotes.bundled();
         assertFalse(bundled.isEmpty());

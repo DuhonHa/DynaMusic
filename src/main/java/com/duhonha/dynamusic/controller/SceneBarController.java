@@ -78,10 +78,12 @@ public final class SceneBarController {
     @FXML
     private void onSaveSceneAs() {
         Scene active = host.session().getActiveScene();
-        NamePrompt.ask(host.window(), "Save as new scene", "Name:", active.getName() + " copy").ifPresent(name -> {
-            Scene copy = host.session().duplicateScene(active.getId(), name);
-            if (copy != null) switchScene(copy);
-        });
+        NamePrompt.ask(host.window(), "Duplicate scene", "Name:", active.getName() + " copy").ifPresent(this::duplicateActive);
+    }
+
+    void duplicateActive(String name) {
+        Scene copy = host.session().duplicateScene(host.session().getActiveScene().getId(), name);
+        if (copy != null) switchScene(copy);
     }
 
     @FXML
