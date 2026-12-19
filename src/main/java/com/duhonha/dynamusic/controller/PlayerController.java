@@ -140,7 +140,7 @@ public class PlayerController implements SceneHost, UpdateBarController.Host, Sc
                 .onCompactChanged(nowPlayingBarController::setCompact);
         musicService.setOnPlaybackChanged(nowPlayingTracker::sync);
         youTubeBarController.attach(this, () -> modeShell.isListen() ? null : moodPanelController.activeMood());
-        updateBarController.attach(this, modeShell.modeProperty());
+        updateBarController.attach(this, modeShell.modeProperty(), mainMenuController);
         sceneBarController.attach(this);
         PluginBridge.attach(ambiance.plugins(), this, nowPlayingBarController, mainMenuController, mainRoot);
         ambianceToolbarController.attach(this);

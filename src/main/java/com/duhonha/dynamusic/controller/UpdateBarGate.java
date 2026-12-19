@@ -4,6 +4,7 @@ final class UpdateBarGate {
 
     private boolean pending;
     private boolean listening;
+    private boolean revealed;
 
     void updateReady() {
         pending = true;
@@ -11,6 +12,7 @@ final class UpdateBarGate {
 
     void dismiss() {
         pending = false;
+        revealed = false;
     }
 
     void listening(boolean on) {
@@ -18,6 +20,14 @@ final class UpdateBarGate {
     }
 
     boolean visible() {
-        return pending && listening;
+        return pending && (listening || revealed);
+    }
+
+    void reveal() {
+        revealed = pending;
+    }
+
+    boolean menuHint() {
+        return pending && !visible();
     }
 }

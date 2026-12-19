@@ -1,3 +1,7 @@
+## 3.0.2
+- The main window can be dragged by its header again.
+- In Session a ready update shows as a dot on the Help menu; pick it there to see the update bar without leaving the session.
+
 ## 3.0.1
 - Searching the library and dragging songs onto the mood cards no longer freezes the app on big libraries: titles load only for the folders you open.
 - Imported scenes and playlists find their songs by title too: the track number, the extension and small differences in the name no longer leave a song out, and playlists also try the title saved next to each track.
